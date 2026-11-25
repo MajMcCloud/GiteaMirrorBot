@@ -1,5 +1,12 @@
 # GiteaMirrorBot
 
+<p align="center">
+    <a href="https://github.com/MajMcCloud/GiteaMirrorBot/releases/latest"><img src="https://img.shields.io/github/v/tag/MajMcCloud/GiteaMirrorBot?label=release" alt="release"/></a>
+    <a href="https://github.com/MajMcCloud/GiteaMirrorBot/actions/workflows/docker-build.yml"><img src="https://img.shields.io/github/actions/workflow/status/MajMcCloud/GiteaMirrorBot/docker-build.yml?branch=main" alt="build"/></a>
+    <a href="https://github.com/MajMcCloud/GiteaMirrorBot/pkgs/container/giteamirrorbot"><img src="https://img.shields.io/badge/ghcr.io-container-blue?logo=github" alt="container"/></a>
+    <a href="https://github.com/MajMcCloud/GiteaMirrorBot/blob/main/LICENSE"><img src="https://img.shields.io/github/license/MajMcCloud/GiteaMirrorBot" alt="license"/></a>
+  </p>
+
 A Telegram bot that detects GitHub links posted in a group and, on demand, backs up a repository
 or an organization through the **Gitea sync endpoints**. The application also exposes an HTTP
 endpoint that lets Gitea push notifications back into the group (into the matching GitHub topic).
