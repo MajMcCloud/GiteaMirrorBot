@@ -303,6 +303,9 @@ message from chat X (not the group, not an admin chat, not released)
   lists the missing keys and the two ways forward – `docker compose run --rm -it gitea-mirror-bot
   --setup` (the assistant writes into the `giteamirror-state` volume) or a filled-in `.env` /
   `appsettings.local.json`. The container wording is selected through `DOTNET_RUNNING_IN_CONTAINER`.
+- **Why the assistant does not simply ask there:** `up -d` has no terminal, a prompt would hang
+  forever, so `ShouldRunSetup` still requires a real console. The panel now says exactly that, and
+  `docker-compose.yaml` carries commented `stdin_open`/`tty` lines for a foreground first start.
 - Tests: `ReadEnv_Treats_Blank_Values_As_Unset`,
   `An_Empty_Environment_Variable_Keeps_The_Value_From_The_Settings_File`.
 

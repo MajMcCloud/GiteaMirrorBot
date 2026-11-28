@@ -324,8 +324,12 @@ docker compose run --rm -it gitea-mirror-bot --setup
 ```
 
 Environment variables from `.env` still win over the file, so a value that is set there is
-not asked for again. `docker compose up` (without `-it`) has no console: there the bot only
-reports what is missing and exits.
+not asked for again.
+
+`docker compose up -d` (and `up` without `-it`) has **no terminal** — nobody could answer a
+question, so the assistant deliberately does not start there: the bot only lists the missing
+keys and exits. To let the assistant ask inside the main service instead, enable the commented
+`stdin_open`/`tty` lines in `docker-compose.yaml` and run `docker compose up` in the foreground.
 
 The Gitea API key must belong to the service implementing the `/api/sync/*`
 and `/api/job/*` endpoints. It is not a GHCR token.

@@ -5,6 +5,12 @@ services:
     restart: unless-stopped
     # Every value may stay empty: the bot then starts, lists what is missing and suggests
     # "docker compose run --rm -it gitea-mirror-bot --setup" for the interactive assistant.
+    #
+    # For the very first start you can also give the service its own terminal and run
+    # "docker compose up" in the foreground – the assistant then asks right there. Leave both
+    # off for normal operation: with "up -d" nobody could answer, so the bot must not prompt.
+    # stdin_open: true
+    # tty: true
     environment:
       API_KEY: ${API_KEY:-}
       INSTANCE_NAME: ${INSTANCE_NAME:-}

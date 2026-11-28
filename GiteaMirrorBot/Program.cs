@@ -131,9 +131,15 @@ internal static class Program
               "      [bold]dotnet run --project GiteaMirrorBot -- --setup[/]\n" +
               "  • or copy [bold]appsettings.example.json[/] to [bold]appsettings.local.json[/] and fill it in.";
 
+        // A service, a container started without -it and a redirected stream have nobody to ask.
+        var why = Console.IsInputRedirected
+            ? "[dim]The assistant would ask for all of this, but it needs a terminal – this start has" +
+              " none.[/]\n\n"
+            : string.Empty;
+
         var body = new Markup(
             Markup.Escape(failure).Replace(Environment.NewLine, "\n") + "\n\n" +
-            "[bold]Continue in one of two ways[/]\n" + how + "\n\n" +
+            why + "[bold]Continue in one of two ways[/]\n" + how + "\n\n" +
             $"[dim]Local settings file:[/] {Markup.Escape(path)}");
 
         AnsiConsole.WriteLine();
