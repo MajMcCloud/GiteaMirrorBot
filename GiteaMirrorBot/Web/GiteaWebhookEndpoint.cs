@@ -10,8 +10,9 @@ namespace GiteaMirrorBot.Web;
 
 /// <summary>
 /// HTTP endpoint Gitea can post its notifications to (TA-11).
-///   POST /api/gitea/webhook   -> Root { title, message, type, timestamp }
+///   GET  /                    -> "the bot is running" (HTML in a browser, JSON otherwise)
 ///   GET  /health              -> liveness
+///   POST /api/gitea/webhook   -> Root { title, message, type, timestamp }
 /// No authentication – the application runs locally (decision O-5).
 /// </summary>
 public static class GiteaWebhookEndpoint
@@ -42,6 +43,12 @@ public static class GiteaWebhookEndpoint
 
         app.MapGet("/health", () => Results.Ok(new { ok = true, time = DateTime.UtcNow }))
             .WithName("Health")
+            .WithTags("System");
+
+        // Opening the port in a browser should show something useful instead of a 404.
+        app.MapGet("/", (HttpRequest request, AppSettings settings, ChatRegistry registry) =>
+                StatusPage.Respond(request, settings, registry))
+            .WithName("Status")
             .WithTags("System");
     }
 }

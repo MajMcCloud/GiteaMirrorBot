@@ -146,6 +146,7 @@ Output on startup:
 ```
 ╭──────────────────────────── Floh's repo-archive ─────────────────────────────╮
 │ Gitea webhook endpoint : http://0.0.0.0:5080/api/gitea/webhook               │
+│ Status page            : http://0.0.0.0:5080/                                │
 │ Health check           : http://0.0.0.0:5080/health                         │
 │ Gitea base URL         : https://gitea.example.com                          │
 │ Gitea API key          : set (header x-api-key)                             │
@@ -588,6 +589,10 @@ topic `Telegram:TopicId` (0 = General). No authentication – intended for local
 
 `GET /health` → `{"ok":true,"time":"…"}`.
 
+`GET /` → "Gitea Mirror Bot is running": a small page in the browser (instance name, uptime,
+target chat, released chats, approval mode) and the same values as JSON for every other client,
+e.g. `curl -H "Accept: application/json" http://127.0.0.1:5080/`.
+
 ### Manual API testing with `.http` files
 
 Two request files let you call everything straight from Visual Studio
@@ -596,7 +601,7 @@ Two request files let you call everything straight from Visual Studio
 | File | Target |
 |---|---|
 | `GiteaMirrorBot/gitea-mirror-api.http` | the Gitea Mirror API itself – catalog, sync, mirror jobs and the v3.45.0 error cases |
-| `GiteaMirrorBot/giteamirrorbot-api.http` | the bot's own endpoints (`/health`, `/api/gitea/webhook`) |
+| `GiteaMirrorBot/giteamirrorbot-api.http` | the bot's own endpoints (`/`, `/health`, `/api/gitea/webhook`) |
 
 The variables at the top (`@baseUrl`, `@api_key`, `@test_org`, `@test_repo`) are pre-filled with
 the public test organization `Dev-DHCIP`; paste the real API key from `appsettings.local.json` –
@@ -698,7 +703,8 @@ GiteaMirrorBot/
 ├─ Services/ValidationResult.cs   valid / invalid / unreachable for both validators
 ├─ Services/NotificationRouter.cs Gitea notification → group/topic
 ├─ Services/BotServices.cs        composition root for the forms
-└─ Web/GiteaWebhookEndpoint.cs    minimal API endpoints
+├─ Web/GiteaWebhookEndpoint.cs    minimal API endpoints
+└─ Web/StatusPage.cs              GET / – "the bot is running" (HTML/JSON)
 ```
 
 ---

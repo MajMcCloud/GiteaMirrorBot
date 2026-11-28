@@ -194,6 +194,7 @@ internal static class Program
 
         var lines = new Rows(
             new Markup($"[bold]Gitea webhook endpoint[/] : {Markup.Escape(webhook)}"),
+            new Markup($"[bold]Status page[/]            : {Markup.Escape(baseUrl)}/"),
             new Markup($"[bold]Health check[/]           : {Markup.Escape(baseUrl)}/health"),
             new Markup($"[bold]Gitea base URL[/]         : {Markup.Escape(appSettings.Gitea.BaseUrl)}"),
             new Markup($"[bold]Gitea API key[/]          : {Markup.Escape(apiKeyState)}"),

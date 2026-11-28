@@ -2,6 +2,13 @@
 # The port comes from appsettings.json -> "Http:Urls" = http://0.0.0.0:5080
 @botUrl = http://localhost:5080
 
+### Status page – "the bot is running" (HTML in a browser)
+GET {{botUrl}}/
+
+### The same page as JSON
+GET {{botUrl}}/
+Accept: application/json
+
 ### Liveness – harmless
 GET {{botUrl}}/health
 
