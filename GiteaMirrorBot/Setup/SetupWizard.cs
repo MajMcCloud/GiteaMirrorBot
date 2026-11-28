@@ -618,9 +618,14 @@ public sealed class SetupWizard
         {
             var text = BuildWelcomeText(config.InstanceName, isAdmin: config.AdminChatIds.Contains(chatId));
 
+            // The topic id is only used when the chat is the target group/topic. Private chats have no topic.
+            int? thread_id = null;
+            if (chatId == config.GroupId)
+                thread_id = config.TopicId;
+
             try
             {
-                await sender.SendAsync(chatId, null, text, parseMode: ParseMode.Html, silent: true);
+                await sender.SendAsync(chatId, thread_id, text, parseMode: ParseMode.Html, silent: true);
                 reached++;
                 AnsiConsole.MarkupLine($"[green]✓[/] {chatId}");
             }
