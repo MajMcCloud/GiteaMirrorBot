@@ -43,11 +43,16 @@ dotnet run --project GiteaMirrorBot
 | 1 — Instance name | free label for this installation (e.g. `Floh's repo-archive`); it appears in the welcome, status and approval messages, which matters when several mirror instances share a group |
 | 2 — Telegram token | typed masked (`•`), verified live with `getMe`; a wrong or unreachable token can be retried |
 | 3 — Chats | the bot listens while you write to it from **every** chat that belongs to it; a live table shows chat id, type, name, first-seen time and the last message |
-| 4 — Target chat | the chat the bot posts its questions into. Shortest way: post the displayed **4-digit code** into that group/topic — the bot then knows the chat **and** the forum topic automatically. Otherwise pick the chat from the list and confirm the topic. Topics only exist in groups: for a **private chat** nothing is asked and no topic is stored |
+| 4 — Target chat | the chat the bot posts its questions into. Shortest way: post the displayed **4-digit code** into that group/topic — the bot then knows the chat **and** the forum topic automatically. Otherwise pick the chat from the list and confirm the topic. The listener keeps running until the target is chosen, so a code posted **late** still counts (also answers the topic question). Topics only exist in groups: for a **private chat** nothing is asked and no topic is stored |
 | 5 — Admin chats | private chats that are allowed to approve or decline new chats |
 | 6 — Gitea | base URL and API key, verified against the mirror API (`GET /api/github/repositories`) |
 | 7 — New chats | ask the admins (default) or stay completely silent (stealth mode) |
 | 8 — Summary | everything is listed, and nothing is written until you confirm |
+| 9 — Welcome message | after saving, every released chat gets a short "«instance» is ready" note (silent, no notification sound); admins additionally get the approval status. Skippable, and an unreachable chat only shortens the "N of M reached" line |
+
+**First-start assistant** – the chat discovery step, the table updates while you write to the bot:
+
+![First-start assistant](Assets/screen-03-setup-assistant.png)
 
 | Switch | Effect |
 |---|---|

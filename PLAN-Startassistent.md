@@ -247,6 +247,10 @@ message from chat X (not the group, not an admin chat, not released)
   `message_thread_id` becomes `Telegram:TopicId` – no manual chat-id/topic-id reading needed.
 - A **private chat never gets a topic id** – the topic question only appears for groups.
 - Honoured **only while the assistant runs**, never in normal operation.
+- The listener stays up **until the target chat has been chosen**, so a code posted late is still
+  recognised – in the target question and in the topic question (a short wait loop picks it up
+  before falling back to typing the topic id). Enter/`q` leaves the wait, the code itself answers
+  immediately.
 
 ### SA-08 – console assistant (Spectre.Console) ✅
 - `Setup/SetupWizard.cs` – the steps from §4.1, live table via `AnsiConsole.Live`,
@@ -259,6 +263,10 @@ message from chat X (not the group, not an admin chat, not released)
 - `Setup/ConfigWriter.cs` – merges the values into the existing JSON and writes
   `appsettings.local.json`; **never** overwrites `appsettings.json` (guarded), removes the
   legacy `Gitea:Token` key.
+- After the file is written, every released chat gets a **welcome message** ("… is ready", sent
+  silently and in HTML through the still-running discovery bot, so no second long-lived poller).
+  The step can be skipped, and a chat that cannot be reached only shortens the "N of M reached" line.
+- Every step header starts with two empty lines (`WriteRule`) so the sections stay readable.
 - Abort (`q` / Ctrl+C) → clean message, nothing half-finished is saved.
 
 ### SA-09 – wire up the start ✅
