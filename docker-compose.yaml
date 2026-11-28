@@ -25,7 +25,7 @@ services:
     ports:
       - "0.0.0.0:5080:5080"
     volumes:
-      - giteamirror-state:/data
+      - ./giteamirror-state:/data
 
 volumes:
   giteamirror-state:
