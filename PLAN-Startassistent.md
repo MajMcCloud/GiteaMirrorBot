@@ -245,7 +245,9 @@ message from chat X (not the group, not an admin chat, not released)
 - Shown in the capture step with an explanation of **which group/topic** should receive the
   notifications. The chat that posted the code is offered as the target and its
   `message_thread_id` becomes `Telegram:TopicId` – no manual chat-id/topic-id reading needed.
-- A **private chat never gets a topic id** – the topic question only appears for groups.
+- A **private chat never gets a topic id** – the topic question only appears for groups. A **normal
+  group** and the **General topic** are both `0`, and once the code has been posted nothing is asked
+  at all: the topic of the code message is taken (`0` when it was written outside a forum topic).
 - Honoured **only while the assistant runs**, never in normal operation.
 - The listener stays up **until the target chat has been chosen**, so a code posted late is still
   recognised – in the target question and in the topic question (a short wait loop picks it up

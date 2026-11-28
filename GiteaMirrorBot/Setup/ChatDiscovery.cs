@@ -131,6 +131,7 @@ public sealed class ChatDiscovery
                 DateTime.UtcNow)
             {
                 ThreadId = threadId,
+                CodeThreadId = codeMatched ? threadId : null,
                 CodeMatched = codeMatched,
                 LastSeenUtc = DateTime.UtcNow,
                 LastMessage = Trim(message.Text)
@@ -144,6 +145,9 @@ public sealed class ChatDiscovery
                     : existing.Username,
                 ThreadId = threadId ?? existing.ThreadId,
                 CodeMatched = existing.CodeMatched || codeMatched,
+                CodeThreadId = existing.CodeMatched ? existing.CodeThreadId
+                             : codeMatched ? threadId
+                             : existing.CodeThreadId,
                 LastSeenUtc = DateTime.UtcNow,
                 LastMessage = Trim(message.Text)
             });

@@ -341,7 +341,7 @@ public sealed class SetupWizard
                 $"[bold]{Markup.Escape(matched.DisplayName)}[/] " +
                 $"(chat [bold]{matched.ChatId}[/]" +
                 (matched.IsPrivate ? string.Empty
-                 : matched.ThreadId is > 0 ? $", topic [bold]{matched.ThreadId}[/]" : ", General topic") + ").");
+                 : matched.CodeTopic > 0 ? $", topic [bold]{matched.CodeTopic}[/]" : ", topic [bold]0[/]") + ").");
 
             chosen = AnsiConsole.Confirm("Use that chat as the target?", true)
                 ? matched
@@ -360,15 +360,12 @@ public sealed class SetupWizard
             return (chosen.ChatId, 0);
         }
 
-        // Read the record again: the code may have arrived while the target was being picked, and it
-        // carries the topic the message was written in.
+        // Read the record again: the code may have arrived while the target was being picked.
         var current = discovery.Latest(chosen.ChatId) ?? chosen;
 
-        if (current.CodeMatched && current.ThreadId is > 0)
-        {
-            AnsiConsole.MarkupLine($"[green]✓[/] Code posted in topic [bold]{current.ThreadId}[/].");
-            return (chosen.ChatId, current.ThreadId.Value);
-        }
+        // A posted code answers the topic question as well – chat and topic are both known then.
+        if (current.CodeMatched)
+            return (chosen.ChatId, TakeCodeTopic(current));
 
         if (current.ThreadId is > 0 &&
             AnsiConsole.Confirm($"Use topic [bold]{current.ThreadId}[/] (the topic of the last message)?", true))
@@ -376,14 +373,33 @@ public sealed class SetupWizard
 
         // Last chance to skip the id: post the code into the topic instead of typing its number.
         var late = await WaitForCodeAsync(discovery, chosen.ChatId);
-        if (late?.ThreadId is > 0)
-        {
-            AnsiConsole.MarkupLine($"[green]✓[/] Code posted in topic [bold]{late.ThreadId}[/].");
-            return (chosen.ChatId, late.ThreadId.Value);
-        }
+        if (late is not null && late.CodeMatched)
+            return (chosen.ChatId, TakeCodeTopic(late));
 
-        var topic = AnsiConsole.Ask("Topic id (0 = General topic, just press Enter)", _existing.Telegram.TopicId);
+        AnsiConsole.MarkupLine("[dim]No code posted in this chat – a normal group and the General topic are both 0.[/]");
+        var previous = _existing.Telegram.TopicId;
+        var topic = AnsiConsole.Ask(
+            previous > 0
+                ? $"Topic id (0 = General topic, previous setup: {previous})"
+                : "Topic id (0 = General topic, just press Enter)",
+            0);
+
         return (chosen.ChatId, topic);
+    }
+
+    /// <summary>
+    /// The topic selected by the code: the forum topic it was written in, or 0 for a normal group
+    /// and for the General topic. Nothing is asked – the code already carries the answer.
+    /// </summary>
+    private static int TakeCodeTopic(DiscoveredChat chat)
+    {
+        var topic = chat.CodeTopic;
+
+        AnsiConsole.MarkupLine(topic > 0
+            ? $"[green]✓[/] Code posted in topic [bold]{topic}[/]."
+            : "[green]✓[/] Code posted outside a forum topic – using topic [bold]0[/].");
+
+        return topic;
     }
 
     /// <summary>

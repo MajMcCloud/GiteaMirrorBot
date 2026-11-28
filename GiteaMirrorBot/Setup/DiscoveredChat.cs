@@ -13,8 +13,17 @@ public sealed record DiscoveredChat(
     /// <summary>Forum topic of the last message – becomes <c>Telegram:TopicId</c>.</summary>
     public int? ThreadId { get; init; }
 
+    /// <summary>
+    /// Topic the 4-digit setup code was posted in. Null for a normal group or the General topic,
+    /// which both mean topic id 0.
+    /// </summary>
+    public int? CodeThreadId { get; init; }
+
     /// <summary>True when the 4-digit setup code was posted in this chat.</summary>
     public bool CodeMatched { get; init; }
+
+    /// <summary>Topic the code selects: the forum topic of the code message, otherwise 0.</summary>
+    public int CodeTopic => CodeMatched ? CodeThreadId ?? 0 : ThreadId ?? 0;
 
     public DateTime LastSeenUtc { get; init; }
 
