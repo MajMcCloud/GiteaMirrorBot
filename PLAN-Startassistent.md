@@ -293,6 +293,19 @@ message from chat X (not the group, not an admin chat, not released)
   in the `Dockerfile` for `appsettings.local.json`).
 - All user-facing texts (bot messages **and** documentation) are **English**.
 
+### SA-12 – starting with an empty `.env` (follow-up)
+- `docker-compose.yaml` drops the `${VAR:?…}` guards: an empty or missing `.env` lets the container
+  start and the bot itself says what is missing (checked with `docker compose config`).
+- `ServiceRegistration.ReadEnv`: an **empty** environment variable counts as "not set". Compose
+  passes `${API_KEY:-}` as an empty string, which used to hide the token that the assistant had
+  written into `appsettings.local.json`.
+- `Program.WriteConfigurationFailure`: without a console (service or `docker compose up`) a panel
+  lists the missing keys and the two ways forward – `docker compose run --rm -it gitea-mirror-bot
+  --setup` (the assistant writes into the `giteamirror-state` volume) or a filled-in `.env` /
+  `appsettings.local.json`. The container wording is selected through `DOTNET_RUNNING_IN_CONTAINER`.
+- Tests: `ReadEnv_Treats_Blank_Values_As_Unset`,
+  `An_Empty_Environment_Variable_Keeps_The_Value_From_The_Settings_File`.
+
 ---
 
 ## 6. Order

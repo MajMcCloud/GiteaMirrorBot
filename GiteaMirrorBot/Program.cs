@@ -42,7 +42,7 @@ internal static class Program
 
         if (!appSettings.TryValidate(out var failure))
         {
-            Console.Error.WriteLine(failure);
+            WriteConfigurationFailure(failure, appSettings, builder.Environment.ContentRootPath);
             return 1;
         }
 
@@ -111,6 +111,39 @@ internal static class Program
 
         ((IConfigurationRoot)builder.Configuration).Reload();
         return ServiceRegistration.ReadSettings(builder.Configuration);
+    }
+
+    /// <summary>
+    /// A service or a container started by <c>docker compose up</c> has no console to ask on, so the
+    /// missing keys are listed together with the two ways to fix them.
+    /// </summary>
+    private static void WriteConfigurationFailure(string failure, AppSettings appSettings, string contentRoot)
+    {
+        var path = appSettings.ResolveLocalConfigFile(contentRoot);
+        var inContainer = string.Equals(
+            Environment.GetEnvironmentVariable("DOTNET_RUNNING_IN_CONTAINER"), "true", StringComparison.OrdinalIgnoreCase);
+
+        var how = inContainer
+            ? "  • ask everything interactively, the answer lands in the state volume:\n" +
+              "      [bold]docker compose run --rm -it gitea-mirror-bot --setup[/]\n" +
+              "  • or copy [bold].env.example[/] next to [bold]docker-compose.yaml[/] as [bold].env[/] and fill it in."
+            : "  • ask everything interactively:\n" +
+              "      [bold]dotnet run --project GiteaMirrorBot -- --setup[/]\n" +
+              "  • or copy [bold]appsettings.example.json[/] to [bold]appsettings.local.json[/] and fill it in.";
+
+        var body = new Markup(
+            Markup.Escape(failure).Replace(Environment.NewLine, "\n") + "\n\n" +
+            "[bold]Continue in one of two ways[/]\n" + how + "\n\n" +
+            $"[dim]Local settings file:[/] {Markup.Escape(path)}");
+
+        AnsiConsole.WriteLine();
+        AnsiConsole.Write(new Panel(body)
+        {
+            Header = new PanelHeader("[bold red]Configuration incomplete[/]"),
+            Border = BoxBorder.Rounded,
+            Padding = new Padding(1, 0, 1, 0)
+        });
+        AnsiConsole.WriteLine();
     }
 
     private static void ConfigureWebHost(WebApplicationBuilder builder, AppSettings appSettings)

@@ -22,13 +22,13 @@ public static class ServiceRegistration
         {
             Instance = new InstanceSettings
             {
-                Name = Environment.GetEnvironmentVariable("INSTANCE_NAME")
+                Name = ReadEnv("INSTANCE_NAME")
                        ?? configuration[$"{nameof(AppSettings.Instance)}:{nameof(InstanceSettings.Name)}"]
                        ?? InstanceSettings.DefaultName
             },
             Telegram = new TelegramSettings
             {
-                ApiKey = Environment.GetEnvironmentVariable("API_KEY")
+                ApiKey = ReadEnv("API_KEY")
                          ?? configuration[$"{nameof(AppSettings.Telegram)}:{nameof(TelegramSettings.ApiKey)}"]
                          ?? string.Empty,
                 GroupId = ReadLong(configuration, $"{nameof(AppSettings.Telegram)}:{nameof(TelegramSettings.GroupId)}"),
@@ -40,12 +40,12 @@ public static class ServiceRegistration
             },
             Gitea = new GiteaSettings
             {
-                BaseUrl = Environment.GetEnvironmentVariable("GITEA_BASE_URL")
+                BaseUrl = ReadEnv("GITEA_BASE_URL")
                           ?? configuration[$"{nameof(AppSettings.Gitea)}:{nameof(GiteaSettings.BaseUrl)}"]
                           ?? string.Empty,
                 // "ApiKey" is the recommended key name; "Token" is still accepted for backward compatibility.
-                ApiKey = Environment.GetEnvironmentVariable("GITEA_API_KEY")
-                         ?? Environment.GetEnvironmentVariable("GITEA_TOKEN")
+                ApiKey = ReadEnv("GITEA_API_KEY")
+                         ?? ReadEnv("GITEA_TOKEN")
                          ?? configuration[$"{nameof(AppSettings.Gitea)}:{nameof(GiteaSettings.ApiKey)}"]
                          ?? configuration[$"{nameof(AppSettings.Gitea)}:Token"]
                          ?? string.Empty
@@ -60,6 +60,17 @@ public static class ServiceRegistration
                                   ?? StorageSettings.DefaultLocalConfigFile
             }
         };
+    }
+
+    /// <summary>
+    /// Environment variables override the files, but an **empty** one counts as "not set": docker
+    /// compose passes <c>${API_KEY:-}</c> as an empty string, and that must not wipe out a token that
+    /// is already stored in the local settings file.
+    /// </summary>
+    public static string? ReadEnv(string name)
+    {
+        var value = Environment.GetEnvironmentVariable(name);
+        return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
     }
 
     /// <param name="contentRoot">Used to resolve a relative <c>Storage:LocalConfigFile</c>.</param>

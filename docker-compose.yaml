@@ -3,16 +3,18 @@ services:
     image: ghcr.io/majmccloud/giteamirrorbot:${IMAGE_TAG:-edge}
     container_name: gitea-mirror-bot
     restart: unless-stopped
+    # Every value may stay empty: the bot then starts, lists what is missing and suggests
+    # "docker compose run --rm -it gitea-mirror-bot --setup" for the interactive assistant.
     environment:
-      API_KEY: ${API_KEY:?Set API_KEY in .env}
-      INSTANCE_NAME: ${INSTANCE_NAME:-GiteaMirrorBot}
-      Telegram__GroupId: ${TELEGRAM_GROUP_ID:?Set TELEGRAM_GROUP_ID in .env}
+      API_KEY: ${API_KEY:-}
+      INSTANCE_NAME: ${INSTANCE_NAME:-}
+      Telegram__GroupId: ${TELEGRAM_GROUP_ID:-}
       Telegram__TopicId: ${TELEGRAM_TOPIC_ID:-0}
       Telegram__AdminChatIds: ${TELEGRAM_ADMIN_CHAT_IDS:-}
       Telegram__AllowedChatIds: ${TELEGRAM_ALLOWED_CHAT_IDS:-}
       Telegram__ApprovalEnabled: ${TELEGRAM_APPROVAL_ENABLED:-false}
-      GITEA_BASE_URL: ${GITEA_BASE_URL:?Set GITEA_BASE_URL in .env}
-      GITEA_API_KEY: ${GITEA_API_KEY:?Set GITEA_API_KEY in .env}
+      GITEA_BASE_URL: ${GITEA_BASE_URL:-}
+      GITEA_API_KEY: ${GITEA_API_KEY:-}
       Http__Urls: http://0.0.0.0:5080
     ports:
       - "127.0.0.1:5080:5080"

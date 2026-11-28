@@ -61,7 +61,9 @@ dotnet run --project GiteaMirrorBot
 | no switch | runs only when the configuration is incomplete **and** stdin is a real console |
 
 Aborting (Ctrl+C or `q`) writes nothing. The assistant needs a console; with redirected input
-it refuses to start so a service can never hang in a prompt.
+it refuses to start so a service can never hang in a prompt. Such a start lists the missing keys
+instead and names the command that would fix them (see
+[Set everything up interactively](#set-everything-up-interactively-no-env-needed)).
 
 ### 1.3 Find the chat ID and topic ID
 
@@ -79,6 +81,9 @@ Only needed when you configure by hand — the assistant determines both on its 
 1. the assistant above → `appsettings.local.json`,
 2. a copy of `appsettings.example.json`, or
 3. environment variables — they always win over the files.
+
+An **empty** environment variable counts as *not set* (docker compose passes `${API_KEY:-}` as an
+empty string), so it never hides a value that is already stored in the settings file.
 
 ```json
 {
@@ -288,7 +293,10 @@ cp .env.example .env
 ```
 
 `.env` is excluded from Git. Compose reads these values and passes the
-application settings to the container:
+application settings to the container. Nothing is enforced by Compose: an empty
+value simply counts as *not set*, the container still starts and its log lists
+exactly which keys are missing (a value from the settings file is not overwritten
+by an empty environment variable):
 
 | Variable | Required | Description |
 |---|---|---|
@@ -305,6 +313,19 @@ application settings to the container:
 
 Released and declined chats are stored in `/data/appsettings.local.json` and kept in the named
 volume `giteamirror-state`, so an approval survives a container restart.
+
+#### Set everything up interactively (no `.env` needed)
+
+The first-start assistant also runs inside the container. It writes its result into the
+`giteamirror-state` volume, which the normal service reads on its next start:
+
+```bash
+docker compose run --rm -it gitea-mirror-bot --setup
+```
+
+Environment variables from `.env` still win over the file, so a value that is set there is
+not asked for again. `docker compose up` (without `-it`) has no console: there the bot only
+reports what is missing and exits.
 
 The Gitea API key must belong to the service implementing the `/api/sync/*`
 and `/api/job/*` endpoints. It is not a GHCR token.
@@ -585,14 +606,15 @@ the key is intentionally not stored in the repository.
 dotnet test GiteaMirrorBot.Tests
 ```
 
-168 tests cover link detection (repository vs. organization, path stubs, reserved owners,
+173 tests cover link detection (repository vs. organization, path stubs, reserved owners,
 foreign domains, duplicates), the chat guard (`ChatGuard`), the access decision
 (`ChatAccessPolicy`), the chat allowlist and its settings file (`ChatRegistry`), the routing entry
 point (`StartFormRoutingTests` – released, declined and unknown chats) and the shared form guard
 (`FormGuardTests` – button presses, bot commands and ordinary messages), the approval flow
 (`ChatApprovalStore`/`ChatApprovalService`, including stealth mode and "only admins may
 decide"), the configuration writer (`ConfigWriter`, including the guard for
-`appsettings.json`), the mirror-job payloads, id resolution from the sync response
+`appsettings.json`), the environment handling (`ReadEnv` – a blank variable never overrides a value
+from the settings file), the mirror-job payloads, id resolution from the sync response
 (`GiteaSyncResponse`), the catalog fallback (`GiteaCatalogService`), the status message
 (`BackupProgress`) and every configuration key the assistant added.
 

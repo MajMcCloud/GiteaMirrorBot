@@ -257,6 +257,50 @@ public class SetupConfigurationTests
     public void ReadSettings_Leaves_AdminChatIds_Empty_When_Nothing_Is_Configured()
         => Assert.Empty(ServiceRegistration.ReadSettings(Config()).Telegram.AdminChatIds);
 
+    [Fact]
+    public void An_Empty_Environment_Variable_Keeps_The_Value_From_The_Settings_File()
+    {
+        // docker compose passes "${API_KEY:-}" as an empty string; that must not hide a token the
+        // setup assistant already stored in appsettings.local.json.
+        Environment.SetEnvironmentVariable("API_KEY", string.Empty);
+        Environment.SetEnvironmentVariable("GITEA_API_KEY", "   ");
+
+        try
+        {
+            var settings = ServiceRegistration.ReadSettings(Config(
+                ("Telegram:ApiKey", "123:stored-token"),
+                ("Gitea:ApiKey", "stored-gitea-key")));
+
+            Assert.Equal("123:stored-token", settings.Telegram.ApiKey);
+            Assert.Equal("stored-gitea-key", settings.Gitea.ApiKey);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("API_KEY", null);
+            Environment.SetEnvironmentVariable("GITEA_API_KEY", null);
+        }
+    }
+
+    [Theory]
+    [InlineData(null, null)]
+    [InlineData("", null)]
+    [InlineData("  ", null)]
+    [InlineData("  token  ", "token")]
+    public void ReadEnv_Treats_Blank_Values_As_Unset(string? raw, string? expected)
+    {
+        const string name = "GITEAMIRRORBOT_READENV_TEST";
+        Environment.SetEnvironmentVariable(name, raw);
+
+        try
+        {
+            Assert.Equal(expected, ServiceRegistration.ReadEnv(name));
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(name, null);
+        }
+    }
+
     [Theory]
     [InlineData("true", true)]
     [InlineData("True", true)]
