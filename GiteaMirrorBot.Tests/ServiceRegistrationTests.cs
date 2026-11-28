@@ -121,7 +121,7 @@ public class ServiceRegistrationTests
         services.AddLogging();
 
         var settings = ServiceRegistration.ReadSettings(Config());
-        services.AddGiteaMirrorBotServices(settings);
+        services.AddGiteaMirrorBotServices(settings, AppContext.BaseDirectory);
 
         using var provider = services.BuildServiceProvider();
 
@@ -140,7 +140,7 @@ public class ServiceRegistrationTests
     {
         var services = new ServiceCollection();
         services.AddLogging();
-        services.AddGiteaMirrorBotServices(ServiceRegistration.ReadSettings(Config()));
+        services.AddGiteaMirrorBotServices(ServiceRegistration.ReadSettings(Config()), AppContext.BaseDirectory);
 
         using var provider = services.BuildServiceProvider();
         var client = provider.GetRequiredService<GiteaApiClient>();
@@ -197,5 +197,188 @@ public class PendingRequestStoreTests
         Assert.NotNull(store.Remove(request.Id));
         Assert.Null(store.Find(request.Id));
         Assert.Equal(0, store.Count);
+    }
+}
+
+/// <summary>SA-02 – the keys the setup assistant added.</summary>
+public class SetupConfigurationTests
+{
+    private static IConfiguration Config(params (string Key, string? Value)[] overrides)
+    {
+        var values = new Dictionary<string, string?>
+        {
+            ["Telegram:ApiKey"] = "123:TEST",
+            ["Telegram:GroupId"] = "-1001234567890",
+            ["Gitea:BaseUrl"] = "https://gitea.example.com",
+            ["Gitea:ApiKey"] = "test-api-key"
+        };
+
+        foreach (var (key, value) in overrides)
+            values[key] = value;
+
+        return new ConfigurationBuilder().AddInMemoryCollection(values).Build();
+    }
+
+    [Fact]
+    public void ReadSettings_Reads_The_Instance_Name()
+    {
+        var settings = ServiceRegistration.ReadSettings(
+            Config(("Instance:Name", "Floh's repo-archive")));
+
+        Assert.Equal("Floh's repo-archive", settings.Instance.Name);
+    }
+
+    [Fact]
+    public void ReadSettings_Falls_Back_To_The_Default_Instance_Name()
+        => Assert.Equal(InstanceSettings.DefaultName, ServiceRegistration.ReadSettings(Config()).Instance.Name);
+
+    [Fact]
+    public void ReadSettings_Reads_AdminChatIds_From_An_Array()
+    {
+        var settings = ServiceRegistration.ReadSettings(Config(
+            ("Telegram:AdminChatIds:0", "555000111"),
+            ("Telegram:AdminChatIds:1", "555000222")));
+
+        // The configuration provider enumerates keys sorted, so only the set is meaningful.
+        Assert.Equal(new long[] { 555000111, 555000222 }, settings.Telegram.AdminChatIds.Order().ToArray());
+    }
+
+    [Fact]
+    public void ReadSettings_Reads_AdminChatIds_From_A_Comma_Separated_Value()
+    {
+        // This is the shape a single Telegram__AdminChatIds environment variable produces.
+        var settings = ServiceRegistration.ReadSettings(Config(
+            ("Telegram:AdminChatIds", "555000111, 555000222,555000111, not-a-number")));
+
+        Assert.Equal(new long[] { 555000111, 555000222 }, settings.Telegram.AdminChatIds.Order().ToArray());
+    }
+
+    [Fact]
+    public void ReadSettings_Leaves_AdminChatIds_Empty_When_Nothing_Is_Configured()
+        => Assert.Empty(ServiceRegistration.ReadSettings(Config()).Telegram.AdminChatIds);
+
+    [Theory]
+    [InlineData("true", true)]
+    [InlineData("True", true)]
+    [InlineData("false", false)]
+    [InlineData("yes", false)]
+    [InlineData("", false)]
+    public void ApprovalEnabled_Is_Off_Unless_It_Is_Turned_On_Explicitly(string raw, bool expected)
+    {
+        var settings = ServiceRegistration.ReadSettings(Config(("Telegram:ApprovalEnabled", raw)));
+
+        Assert.Equal(expected, settings.Telegram.ApprovalEnabled);
+    }
+
+    [Fact]
+    public void Approval_Is_Off_By_Default()
+        => Assert.False(ServiceRegistration.ReadSettings(Config()).Telegram.ApprovalEnabled);
+
+    [Fact]
+    public void Approval_Without_An_Admin_Chat_Counts_As_Incomplete_Configuration()
+    {
+        var settings = new AppSettings
+        {
+            Telegram = new TelegramSettings
+            {
+                ApiKey = "123:TEST",
+                GroupId = -1001234567890,
+                ApprovalEnabled = true
+            },
+            Gitea = new GiteaSettings { BaseUrl = "https://gitea.example.com", ApiKey = "key" }
+        };
+
+        Assert.False(settings.TryValidate(out var failure));
+        Assert.Contains("Telegram:AdminChatIds", failure);
+    }
+
+    [Fact]
+    public void Approval_With_An_Admin_Chat_Is_A_Complete_Configuration()
+    {
+        var settings = new AppSettings
+        {
+            Telegram = new TelegramSettings
+            {
+                ApiKey = "123:TEST",
+                GroupId = -1001234567890,
+                AdminChatIds = [555000111],
+                ApprovalEnabled = true
+            },
+            Gitea = new GiteaSettings { BaseUrl = "https://gitea.example.com", ApiKey = "key" }
+        };
+
+        Assert.True(settings.TryValidate(out var failure));
+        Assert.Equal(string.Empty, failure);
+    }
+
+    [Fact]
+    public void Stealth_Mode_Needs_No_Admin_Chat()
+    {
+        var settings = ServiceRegistration.ReadSettings(Config());
+
+        Assert.True(settings.TryValidate(out _));
+        Assert.Empty(settings.Telegram.AdminChatIds);
+    }
+
+    [Fact]
+    public void The_Local_Settings_File_Defaults_To_A_File_Next_To_The_Binary()
+    {
+        var settings = ServiceRegistration.ReadSettings(Config());
+
+        Assert.Equal(StorageSettings.DefaultLocalConfigFile, settings.Storage.LocalConfigFile);
+        Assert.Equal(
+            Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, StorageSettings.DefaultLocalConfigFile)),
+            settings.ResolveLocalConfigFile(AppContext.BaseDirectory));
+    }
+
+    [Fact]
+    public void The_Local_Settings_File_May_Be_An_Absolute_Path()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "giteamirror-local.json");
+        var settings = ServiceRegistration.ReadSettings(Config(("Storage:LocalConfigFile", path)));
+
+        Assert.Equal(path, settings.ResolveLocalConfigFile(AppContext.BaseDirectory));
+    }
+
+    [Fact]
+    public void The_Chat_Lists_Are_Read_From_The_Configuration()
+    {
+        var settings = ServiceRegistration.ReadSettings(Config(
+            ("Telegram:AllowedChatIds:0", "-100"),
+            ("Telegram:AllowedChatIds:1", "555000111"),
+            ("Telegram:DeniedChatIds", "-200,-300")));
+
+        Assert.Equal(new long[] { -100, 555000111 }, settings.Telegram.AllowedChatIds.ToArray());
+        Assert.Equal(new long[] { -200, -300 }, settings.Telegram.DeniedChatIds.ToArray());
+    }
+
+    [Fact]
+    public void The_New_Services_Can_Be_Resolved_And_Are_Wired_Into_BotServices()
+    {
+        using var dir = new TempDirectory();
+        var services = new ServiceCollection();
+        services.AddLogging();
+
+        var settings = ServiceRegistration.ReadSettings(Config(
+            ("Telegram:AdminChatIds", "555000111"),
+            ("Telegram:ApprovalEnabled", "true"),
+            ("Storage:LocalConfigFile", dir.File("appsettings.local.json"))));
+
+        services.AddGiteaMirrorBotServices(settings, dir.Path);
+
+        using var provider = services.BuildServiceProvider();
+
+        var registry = provider.GetRequiredService<ChatRegistry>();
+        var policy = provider.GetRequiredService<ChatAccessPolicy>();
+        var botServices = provider.GetRequiredService<BotServices>();
+
+        Assert.Equal(dir.File("appsettings.local.json"), registry.Path);
+        Assert.Same(registry, botServices.Registry);
+        Assert.Same(policy, botServices.Policy);
+        Assert.NotNull(provider.GetRequiredService<ChatApprovalStore>());
+        Assert.NotNull(provider.GetRequiredService<ChatApprovalService>());
+        Assert.NotNull(provider.GetRequiredService<LinkWatcher>());
+        Assert.Same(provider.GetRequiredService<ChatApprovalService>(), botServices.Approval);
+        Assert.Same(provider.GetRequiredService<LinkWatcher>(), botServices.Watcher);
     }
 }

@@ -22,6 +22,12 @@ public sealed class BotServices
     public required AppSettings Settings { get; init; }
     public required ILoggerFactory LoggerFactory { get; init; }
 
+    // SA-03..SA-05 – chat allowlist, access decision, approval flow and link watching
+    public required ChatRegistry Registry { get; init; }
+    public required ChatAccessPolicy Policy { get; init; }
+    public required ChatApprovalService Approval { get; init; }
+    public required LinkWatcher Watcher { get; init; }
+
     /// <summary>Call from startup before the bot starts.</summary>
     public void Publish() => _current = this;
 }
