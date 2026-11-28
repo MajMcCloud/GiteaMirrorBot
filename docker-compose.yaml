@@ -23,7 +23,7 @@ services:
       GITEA_API_KEY: ${GITEA_API_KEY:-}
       Http__Urls: http://0.0.0.0:5080
     ports:
-      - "127.0.0.1:5080:5080"
+      - "0.0.0.0:5080:5080"
     volumes:
       - giteamirror-state:/data
 
