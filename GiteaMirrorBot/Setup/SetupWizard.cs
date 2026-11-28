@@ -4,11 +4,9 @@ using GiteaMirrorBot.Services;
 using GiteaMirrorBot.Telegram;
 using Spectre.Console;
 using Spectre.Console.Rendering;
+using Telegram.Bot.Types.Enums;
 
 namespace GiteaMirrorBot.Setup;
-
-/// <summary>Result of the chat discovery step.</summary>
-public sealed record DiscoveryResult(IReadOnlyList<DiscoveredChat> Chats, int Code);
 
 /// <summary>
 /// SA-08 – the first-start assistant. It asks for the credentials, checks them against the real
@@ -58,46 +56,68 @@ public sealed class SetupWizard
         if (token is null)
             return null;
 
+        // The listener stays alive until the target chat is chosen (a late code still counts) and is
+        // also used for the welcome message, so it is stopped only when the assistant is done.
         var discovery = await DiscoverChatsAsync(token);
-        if (discovery is null || discovery.Chats.Count == 0)
+        if (discovery is null)
             return null;
 
-        var target = AskTargetChat(discovery);
-        var admins = AskAdminChats(discovery.Chats);
-        var released = AskReleasedChats(discovery.Chats, target.ChatId, admins);
-        var gitea = await AskGiteaAsync();
-        if (gitea is null)
-            return null;
-
-        var approval = AskApproval(admins.Count > 0);
-        var urls = AnsiConsole.Ask("HTTP listen URLs", _existing.Http.Urls);
-
-        var config = new SetupConfig
+        try
         {
-            InstanceName = instance,
-            TelegramApiKey = token,
-            GroupId = target.ChatId,
-            TopicId = target.TopicId,
-            AdminChatIds = admins,
-            AllowedChatIds = AllowedChats(target.ChatId, admins, released),
-            ApprovalEnabled = approval,
-            GiteaBaseUrl = gitea.Value.BaseUrl,
-            GiteaApiKey = gitea.Value.ApiKey,
-            HttpUrls = urls
-        };
+            if (discovery.Chats.Count == 0)
+                return null;
 
-        WriteSummary(config);
+            var target = await AskTargetChatAsync(discovery);
+            var admins = AskAdminChats(discovery.Chats);
+            var released = AskReleasedChats(discovery.Chats, target.ChatId, admins);
+            var gitea = await AskGiteaAsync();
+            if (gitea is null)
+                return null;
 
-        if (!AnsiConsole.Confirm($"Write this to [bold]{Markup.Escape(Path.GetFileName(_configPath))}[/]?", true))
-        {
-            AnsiConsole.MarkupLine("[yellow]Cancelled – nothing was saved.[/]");
-            return null;
+            var approval = AskApproval(admins.Count > 0);
+            var urls = AnsiConsole.Ask("HTTP listen URLs", _existing.Http.Urls);
+
+            var config = new SetupConfig
+            {
+                InstanceName = instance,
+                TelegramApiKey = token,
+                GroupId = target.ChatId,
+                TopicId = target.TopicId,
+                AdminChatIds = admins,
+                AllowedChatIds = AllowedChats(target.ChatId, admins, released),
+                ApprovalEnabled = approval,
+                GiteaBaseUrl = gitea.Value.BaseUrl,
+                GiteaApiKey = gitea.Value.ApiKey,
+                HttpUrls = urls
+            };
+
+            WriteSummary(config);
+
+            if (!AnsiConsole.Confirm($"Write this to [bold]{Markup.Escape(Path.GetFileName(_configPath))}[/]?", true))
+            {
+                AnsiConsole.MarkupLine("[yellow]Cancelled – nothing was saved.[/]");
+                return null;
+            }
+
+            ConfigWriter.Write(_configPath, config);
+            AnsiConsole.MarkupLine($"[green]Saved:[/] {Markup.Escape(_configPath)}");
+
+            await AnnounceSetupAsync(discovery, config);
+
+            return config;
         }
+        finally
+        {
+            await discovery.StopAsync();
+        }
+    }
 
-        ConfigWriter.Write(_configPath, config);
-        AnsiConsole.MarkupLine($"[green]Saved:[/] {Markup.Escape(_configPath)}");
-
-        return config;
+    /// <summary>Two blank lines before every step header – the console gets crowded quickly.</summary>
+    private static void WriteRule(string title)
+    {
+        AnsiConsole.WriteLine();
+        AnsiConsole.WriteLine();
+        AnsiConsole.Write(new Rule($"[bold]{title}[/]").LeftJustified());
     }
 
     // ------------------------------------------------------------------ step 1
@@ -119,7 +139,7 @@ public sealed class SetupWizard
 
     private string AskInstanceName()
     {
-        AnsiConsole.Write(new Rule("[bold]1/4  Instance name[/]").LeftJustified());
+        WriteRule("1/4  Instance name");
         AnsiConsole.MarkupLine("A name for [bold]this[/] installation, shown in the welcome and status");
         AnsiConsole.MarkupLine("messages. Helpful when several mirror instances are in the same group.");
         AnsiConsole.MarkupLine($"Example: [italic]Floh's repo-archive[/]");
@@ -132,7 +152,7 @@ public sealed class SetupWizard
 
     private async Task<string?> AskTelegramTokenAsync()
     {
-        AnsiConsole.Write(new Rule("[bold]2/4  Telegram bot token[/]").LeftJustified());
+        WriteRule("2/4  Telegram bot token");
         AnsiConsole.MarkupLine("Create one with [bold]@BotFather[/] ([italic]/newbot[/]) if you have not done so yet.");
 
         var existing = _existing.Telegram.ApiKey;
@@ -174,9 +194,9 @@ public sealed class SetupWizard
 
     // ------------------------------------------------------------------ step 3
 
-    private async Task<DiscoveryResult?> DiscoverChatsAsync(string token)
+    private async Task<ChatDiscovery?> DiscoverChatsAsync(string token)
     {
-        AnsiConsole.Write(new Rule("[bold]3/4  Chats that should use the bot[/]").LeftJustified());
+        WriteRule("3/4  Chats that should use the bot");
 
         AnsiConsole.Write(new Panel(new Markup(
             "Now write a message to the bot from [bold]every chat[/] that belongs to it:\n" +
@@ -230,18 +250,20 @@ public sealed class SetupWizard
 
         stop.Cancel();
         await render;
-        await discovery.StopAsync();
 
         if (aborted)
         {
+            await discovery.StopAsync();
             AnsiConsole.MarkupLine("[yellow]Aborted – nothing was saved.[/]");
             return null;
         }
 
         AnsiConsole.MarkupLine($"[green]✓[/] {discovery.Chats.Count} chat(s) recorded, {discovery.MessageCount} message(s) seen.");
+        AnsiConsole.MarkupLine("[dim]The listener keeps running – a code posted later is still recognised[/]");
+        AnsiConsole.MarkupLine("[dim]until the target chat is chosen.[/]");
         AnsiConsole.WriteLine();
 
-        return new DiscoveryResult(discovery.Chats, discovery.Code);
+        return discovery;
     }
 
     private static async Task RenderDiscoveryAsync(ChatDiscovery discovery, CancellationToken stop)
@@ -302,13 +324,14 @@ public sealed class SetupWizard
         return new Rows(table, summary);
     }
 
-    private (long ChatId, int TopicId) AskTargetChat(DiscoveryResult discovery)
+    private async Task<(long ChatId, int TopicId)> AskTargetChatAsync(ChatDiscovery discovery)
     {
-        AnsiConsole.Write(new Rule("[bold]Target chat[/]").LeftJustified());
+        WriteRule("Target chat");
         AnsiConsole.MarkupLine("In which chat or topic should the bot post its questions and the");
         AnsiConsole.MarkupLine("Gitea notifications?");
 
-        var matched = discovery.Chats.FirstOrDefault(c => c.CodeMatched);
+        // The listener is still running, so a code posted late still identifies chat and topic.
+        var matched = discovery.CodeMatch ?? await WaitForCodeAsync(discovery);
         DiscoveredChat chosen;
 
         if (matched is not null)
@@ -337,18 +360,68 @@ public sealed class SetupWizard
             return (chosen.ChatId, 0);
         }
 
-        var topic = 0;
+        // Read the record again: the code may have arrived while the target was being picked, and it
+        // carries the topic the message was written in.
+        var current = discovery.Latest(chosen.ChatId) ?? chosen;
 
-        if (chosen.CodeMatched && chosen.ThreadId is > 0)
-            topic = chosen.ThreadId.Value;
-        else if (chosen.ThreadId is > 0 &&
-                 AnsiConsole.Confirm($"Use topic [bold]{chosen.ThreadId}[/] (the topic of the last message)?", true))
-            topic = chosen.ThreadId.Value;
+        if (current.CodeMatched && current.ThreadId is > 0)
+        {
+            AnsiConsole.MarkupLine($"[green]✓[/] Code posted in topic [bold]{current.ThreadId}[/].");
+            return (chosen.ChatId, current.ThreadId.Value);
+        }
 
-        if (topic == 0)
-            topic = AnsiConsole.Ask("Topic id (0 = General topic, just press Enter)", _existing.Telegram.TopicId);
+        if (current.ThreadId is > 0 &&
+            AnsiConsole.Confirm($"Use topic [bold]{current.ThreadId}[/] (the topic of the last message)?", true))
+            return (chosen.ChatId, current.ThreadId.Value);
 
+        // Last chance to skip the id: post the code into the topic instead of typing its number.
+        var late = await WaitForCodeAsync(discovery, chosen.ChatId);
+        if (late?.ThreadId is > 0)
+        {
+            AnsiConsole.MarkupLine($"[green]✓[/] Code posted in topic [bold]{late.ThreadId}[/].");
+            return (chosen.ChatId, late.ThreadId.Value);
+        }
+
+        var topic = AnsiConsole.Ask("Topic id (0 = General topic, just press Enter)", _existing.Telegram.TopicId);
         return (chosen.ChatId, topic);
+    }
+
+    /// <summary>
+    /// Waits for the 4-digit code while the listener keeps polling. Enter or q ends the wait, so a
+    /// late code never blocks the assistant. With <paramref name="chatId"/> only a code posted in
+    /// that chat counts – used to find the topic of an already chosen group.
+    /// </summary>
+    private static async Task<DiscoveredChat?> WaitForCodeAsync(
+        ChatDiscovery discovery, long? chatId = null, int seconds = 90)
+    {
+        AnsiConsole.MarkupLine(
+            $"Still listening: post [bold white on navy]{discovery.Code}[/] into " +
+            (chatId is null ? "the target group/topic" : $"chat [bold]{chatId}[/]") +
+            ", or press [bold]Enter[/] to continue without it.");
+
+        var deadline = DateTime.UtcNow.AddSeconds(seconds);
+
+        while (true)
+        {
+            var match = chatId is null
+                ? discovery.CodeMatch
+                : discovery.Latest(chatId.Value) is { CodeMatched: true } chat ? chat : null;
+
+            if (match is not null)
+                return match;
+
+            if (DateTime.UtcNow >= deadline)
+                return null;
+
+            if (!Console.IsInputRedirected && Console.KeyAvailable)
+            {
+                var key = Console.ReadKey(intercept: true);
+                if (key.Key is ConsoleKey.Enter or ConsoleKey.Q or ConsoleKey.Escape)
+                    return null;
+            }
+
+            await Task.Delay(250);
+        }
     }
 
     private static DiscoveredChat PickChat(IReadOnlyList<DiscoveredChat> chats)
@@ -360,7 +433,7 @@ public sealed class SetupWizard
 
     private IReadOnlyList<long> AskAdminChats(IReadOnlyList<DiscoveredChat> chats)
     {
-        AnsiConsole.Write(new Rule("[bold]Admin chats[/]").LeftJustified());
+        WriteRule("Admin chats");
         AnsiConsole.MarkupLine("Admins receive a question whenever an unknown chat contacts the bot and");
         AnsiConsole.MarkupLine("can allow or deny it with a button. Only private chats can be selected.");
 
@@ -389,7 +462,7 @@ public sealed class SetupWizard
     /// </summary>
     private IReadOnlyList<long> AskReleasedChats(IReadOnlyList<DiscoveredChat> chats, long targetId, IReadOnlyList<long> admins)
     {
-        AnsiConsole.Write(new Rule("[bold]Released chats[/]").LeftJustified());
+        WriteRule("Released chats");
         AnsiConsole.MarkupLine("These chats may use the bot right away; their ids are stored in [bold]Telegram:AllowedChatIds[/].");
         AnsiConsole.MarkupLine("Anything left out stays unknown and has to be approved by an admin the first time it writes.");
 
@@ -434,7 +507,7 @@ public sealed class SetupWizard
 
     private static bool AskApproval(bool hasAdminChat)
     {
-        AnsiConsole.Write(new Rule("[bold]New chats[/]").LeftJustified());
+        WriteRule("New chats");
 
         if (!hasAdminChat)
         {
@@ -452,7 +525,7 @@ public sealed class SetupWizard
 
     private async Task<(string BaseUrl, string ApiKey)?> AskGiteaAsync()
     {
-        AnsiConsole.Write(new Rule("[bold]4/4  Gitea[/]").LeftJustified());
+        WriteRule("4/4  Gitea");
         AnsiConsole.MarkupLine("Base URL of the Gitea instance with the gitea-mirror-api plugin.");
 
         var baseUrl = AnsiConsole.Ask("Gitea base URL", _existing.Gitea.BaseUrl);
@@ -493,6 +566,68 @@ public sealed class SetupWizard
                 return null;
         }
     }
+
+    // ------------------------------------------------------------------ welcome message
+
+    /// <summary>
+    /// Once the settings are on disk, every released chat gets a short hello. The discovery bot is
+    /// still connected at this moment, so no second polling instance is needed. A chat that blocked
+    /// the bot is reported and skipped – the saved configuration stays as it is.
+    /// </summary>
+    private static async Task AnnounceSetupAsync(ChatDiscovery discovery, SetupConfig config)
+    {
+        WriteRule("Welcome message");
+
+        var chats = config.AllowedChatIds;
+        if (chats.Count == 0)
+        {
+            AnsiConsole.MarkupLine("[dim]No released chats – nothing to announce.[/]");
+            return;
+        }
+
+        AnsiConsole.MarkupLine($"Sends a short \"setup finished\" note to [bold]{chats.Count}[/] released chat(s).");
+
+        if (discovery.Bot is null || !AnsiConsole.Confirm("Notify the released chats now?", true))
+        {
+            AnsiConsole.MarkupLine("[dim]Skipped – the chats get no message.[/]");
+            return;
+        }
+
+        var sender = new TopicSender();
+        sender.Attach(discovery.Bot);
+
+        var reached = 0;
+
+        foreach (var chatId in chats)
+        {
+            var text = BuildWelcomeText(config.InstanceName, isAdmin: config.AdminChatIds.Contains(chatId));
+
+            try
+            {
+                await sender.SendAsync(chatId, null, text, parseMode: ParseMode.Html, silent: true);
+                reached++;
+                AnsiConsole.MarkupLine($"[green]✓[/] {chatId}");
+            }
+            catch (Exception ex)
+            {
+                AnsiConsole.MarkupLine($"[yellow]✗[/] {chatId}: {Markup.Escape(ex.Message)}");
+            }
+        }
+
+        AnsiConsole.MarkupLine($"[dim]{reached} of {chats.Count} chat(s) reached.[/]");
+    }
+
+    private static string BuildWelcomeText(string instanceName, bool isAdmin)
+        => $"<b>{Html.Escape(instanceName)} is ready</b>" + Environment.NewLine +
+           Environment.NewLine +
+           "The setup is finished and this chat is released – you can use the bot right away." + Environment.NewLine +
+           "Send a GitHub link and I will ask before the backup is queued." +
+           (isAdmin
+               ? Environment.NewLine + Environment.NewLine +
+                 "This chat is an <b>admin chat</b>: you will be asked whenever a new chat wants to use the bot."
+               : string.Empty) + Environment.NewLine +
+           Environment.NewLine +
+           "<i>/help lists the commands.</i>";
 
     // ------------------------------------------------------------------ summary
 

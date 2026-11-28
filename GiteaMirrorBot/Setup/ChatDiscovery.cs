@@ -34,6 +34,18 @@ public sealed class ChatDiscovery
 
     public int MessageCount { get; private set; }
 
+    /// <summary>The bot while it is listening – used to send the "setup finished" message.</summary>
+    public BotBase? Bot => _bot;
+
+    /// <summary>The chat the 4-digit code was posted in, or null while nobody posted it.</summary>
+    public DiscoveredChat? CodeMatch => _chats.Values.FirstOrDefault(c => c.CodeMatched);
+
+    /// <summary>
+    /// The freshest record of one chat. The polling loop keeps updating it while the assistant asks
+    /// its questions, so a code that arrives late is still visible here.
+    /// </summary>
+    public DiscoveredChat? Latest(long chatId) => _chats.TryGetValue(chatId, out var chat) ? chat : null;
+
     public IReadOnlyList<DiscoveredChat> Chats
         => _chats.Values
             .OrderByDescending(c => c.CodeMatched)
