@@ -428,6 +428,11 @@ FodyWeavers.xsd
 #*.lscache
 *appsettings.*.json
 
+# Local configuration with real credentials – never commit it.
+# Use appsettings.example.json as the template or appsettings.local.json for private overrides.
+appsettings.json
+!appsettings.example.json
+
 .env
 .env.*
 !.env.example

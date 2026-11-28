@@ -20,13 +20,23 @@ public static class ServiceRegistration
     {
         return new AppSettings
         {
+            Instance = new InstanceSettings
+            {
+                Name = Environment.GetEnvironmentVariable("INSTANCE_NAME")
+                       ?? configuration[$"{nameof(AppSettings.Instance)}:{nameof(InstanceSettings.Name)}"]
+                       ?? InstanceSettings.DefaultName
+            },
             Telegram = new TelegramSettings
             {
                 ApiKey = Environment.GetEnvironmentVariable("API_KEY")
                          ?? configuration[$"{nameof(AppSettings.Telegram)}:{nameof(TelegramSettings.ApiKey)}"]
                          ?? string.Empty,
                 GroupId = ReadLong(configuration, $"{nameof(AppSettings.Telegram)}:{nameof(TelegramSettings.GroupId)}"),
-                TopicId = (int)ReadLong(configuration, $"{nameof(AppSettings.Telegram)}:{nameof(TelegramSettings.TopicId)}")
+                TopicId = (int)ReadLong(configuration, $"{nameof(AppSettings.Telegram)}:{nameof(TelegramSettings.TopicId)}"),
+                AdminChatIds = ReadLongList(configuration, $"{nameof(AppSettings.Telegram)}:{nameof(TelegramSettings.AdminChatIds)}"),
+                ApprovalEnabled = ReadBool(configuration, $"{nameof(AppSettings.Telegram)}:{nameof(TelegramSettings.ApprovalEnabled)}"),
+                AllowedChatIds = ReadLongList(configuration, $"{nameof(AppSettings.Telegram)}:{nameof(TelegramSettings.AllowedChatIds)}"),
+                DeniedChatIds = ReadLongList(configuration, $"{nameof(AppSettings.Telegram)}:{nameof(TelegramSettings.DeniedChatIds)}")
             },
             Gitea = new GiteaSettings
             {
@@ -43,17 +53,34 @@ public static class ServiceRegistration
             Http = new HttpSettings
             {
                 Urls = configuration[$"{nameof(AppSettings.Http)}:{nameof(HttpSettings.Urls)}"] ?? "http://0.0.0.0:5080"
+            },
+            Storage = new StorageSettings
+            {
+                LocalConfigFile = configuration[$"{nameof(AppSettings.Storage)}:{nameof(StorageSettings.LocalConfigFile)}"]
+                                  ?? StorageSettings.DefaultLocalConfigFile
             }
         };
     }
 
-    public static void AddGiteaMirrorBotServices(this IServiceCollection services, AppSettings settings)
+    /// <param name="contentRoot">Used to resolve a relative <c>Storage:LocalConfigFile</c>.</param>
+    public static void AddGiteaMirrorBotServices(this IServiceCollection services, AppSettings settings, string contentRoot)
     {
         services.AddSingleton(Options.Create(settings));
         services.AddSingleton(settings);
 
         services.AddSingleton<TopicSender>();
         services.AddSingleton<PendingRequestStore>();
+
+        // SA-03/SA-04 – chat allowlist, access decision and the approval question. The allowlist
+        // lives in the same local settings file the setup assistant writes.
+        services.AddSingleton(sp => new ChatRegistry(
+            settings.ResolveLocalConfigFile(contentRoot),
+            settings,
+            sp.GetRequiredService<ILogger<ChatRegistry>>()));
+        services.AddSingleton<ChatAccessPolicy>();
+        services.AddSingleton<ChatApprovalStore>();
+        services.AddSingleton<ChatApprovalService>();
+        services.AddSingleton<LinkWatcher>();
 
         services.AddHttpClient("gitea", client => client.Timeout = TimeSpan.FromMinutes(5));
         services.AddSingleton<GiteaApiClient>();
@@ -67,9 +94,50 @@ public static class ServiceRegistration
             Sender = sp.GetRequiredService<TopicSender>(),
             Backup = sp.GetRequiredService<BackupService>(),
             Store = sp.GetRequiredService<PendingRequestStore>(),
+            Registry = sp.GetRequiredService<ChatRegistry>(),
+            Policy = sp.GetRequiredService<ChatAccessPolicy>(),
+            Approval = sp.GetRequiredService<ChatApprovalService>(),
+            Watcher = sp.GetRequiredService<LinkWatcher>(),
             Settings = settings,
             LoggerFactory = sp.GetRequiredService<ILoggerFactory>()
         });
+    }
+
+    /// <summary>
+    /// Reads a list of longs. Works for the array form (Telegram:AdminChatIds:0) and for a single
+    /// comma separated value, which is what the Telegram__AdminChatIds environment variable yields.
+    /// </summary>
+    private static IReadOnlyList<long> ReadLongList(IConfiguration configuration, string key)
+    {
+        var raw = new List<string>();
+
+        var inline = configuration[key];
+        if (!string.IsNullOrWhiteSpace(inline))
+            raw.Add(inline);
+
+        // The array form (Telegram:AdminChatIds:0) is read by index: the order in the file is kept
+        // and the enumeration order of the provider does not matter.
+        for (var index = 0; ; index++)
+        {
+            var value = configuration[$"{key}:{index}"];
+            if (string.IsNullOrWhiteSpace(value))
+                break;
+
+            raw.Add(value);
+        }
+
+        return raw
+            .SelectMany(v => v.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            .Select(v => long.TryParse(v, out var parsed) ? parsed : 0L)
+            .Where(v => v != 0)
+            .Distinct()
+            .ToArray();
+    }
+
+    private static bool ReadBool(IConfiguration configuration, string key)
+    {
+        var raw = configuration[key];
+        return bool.TryParse(raw, out var value) && value;
     }
 
     private static long ReadLong(IConfiguration configuration, string key)
