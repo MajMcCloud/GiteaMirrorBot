@@ -3,12 +3,27 @@
 /// <summary>The collected, validated runtime configuration (appsettings.json + environment variables).</summary>
 public sealed class AppSettings
 {
+    public InstanceSettings Instance { get; init; } = new();
     public TelegramSettings Telegram { get; init; } = new();
     public GiteaSettings Gitea { get; init; } = new();
     public HttpSettings Http { get; init; } = new();
+    public StorageSettings Storage { get; init; } = new();
 
     /// <summary>The path Gitea can post its notifications to (used for the console banner).</summary>
     public const string WebhookPath = "/api/gitea/webhook";
+
+    /// <summary>
+    /// Absolute path of <see cref="StorageSettings.LocalConfigFile"/>. Relative values are resolved
+    /// against the content root, which is also where the configuration system looks for it.
+    /// </summary>
+    public string ResolveLocalConfigFile(string contentRoot)
+    {
+        var file = string.IsNullOrWhiteSpace(Storage.LocalConfigFile)
+            ? StorageSettings.DefaultLocalConfigFile
+            : Storage.LocalConfigFile;
+
+        return Path.GetFullPath(Path.IsPathRooted(file) ? file : Path.Combine(contentRoot, file));
+    }
 
     /// <summary>Reports all missing required values without throwing an exception.</summary>
     public bool TryValidate(out string failure)
@@ -30,6 +45,10 @@ public sealed class AppSettings
         if (string.IsNullOrWhiteSpace(Http.Urls))
             missing.Add("Http:Urls (e.g. http://0.0.0.0:5080; environment variable: Http__Urls)");
 
+        // Approval without an admin chat can never be answered -> treat it as incomplete.
+        if (Telegram.ApprovalEnabled && Telegram.AdminChatIds.Count == 0)
+            missing.Add("Telegram:AdminChatIds (private chats allowed to approve new chats; environment variable: Telegram__AdminChatIds)");
+
         failure = missing.Count == 0
             ? string.Empty
             : "Incomplete configuration. Missing:" +
@@ -40,15 +59,27 @@ public sealed class AppSettings
     }
 }
 
+public sealed class InstanceSettings
+{
+    /// <summary>Label used when the operator did not pick one.</summary>
+    public const string DefaultName = "GiteaMirrorBot";
+
+    /// <summary>
+    /// Free label for this instance, e.g. "Floh's repo-archive". It appears in the welcome,
+    /// status and approval messages so several mirror instances can be told apart.
+    /// </summary>
+    public string Name { get; init; } = DefaultName;
+}
+
 public sealed class TelegramSettings
 {
     /// <summary>Bot token. Must not live in the source.</summary>
     public string ApiKey { get; init; } = string.Empty;
 
     /// <summary>
-    /// Chat id of the group (negative). Target for notifications without an active session – and
-    /// the <b>only</b> chat in which the bot reacts to messages, buttons and /status
-    /// (see Telegram/ChatGuard.cs).
+    /// Chat id of the group (negative). Target for notifications without an active session.
+    /// Additional chats become active through the approval list or as admin chat
+    /// (see Telegram/ChatAccessPolicy.cs).
     /// </summary>
     public long GroupId { get; init; }
 
@@ -57,6 +88,29 @@ public sealed class TelegramSettings
     /// 0 = General topic.
     /// </summary>
     public int TopicId { get; init; }
+
+    /// <summary>
+    /// Private chats whose users may approve or decline new chats. They may always talk to
+    /// the bot and receive the approval questions (see Telegram/ChatAccessPolicy.cs).
+    /// </summary>
+    public IReadOnlyList<long> AdminChatIds { get; init; } = Array.Empty<long>();
+
+    /// <summary>
+    /// Ask the admin chats whenever an unknown chat contacts the bot. When false the bot stays
+    /// completely silent towards unknown chats (stealth mode) – the behaviour before SA-04.
+    /// </summary>
+    public bool ApprovalEnabled { get; init; }
+
+    /// <summary>
+    /// Chats that may use the bot without an approval question. The setup assistant writes every
+    /// chat it discovered into the local settings file; a runtime approval is added there too.
+    /// </summary>
+    public IReadOnlyList<long> AllowedChatIds { get; init; } = Array.Empty<long>();
+
+    /// <summary>
+    /// Chats an admin declined. They stay blocked until /forget removes them from the list.
+    /// </summary>
+    public IReadOnlyList<long> DeniedChatIds { get; init; } = Array.Empty<long>();
 }
 
 public sealed class GiteaSettings
@@ -74,4 +128,16 @@ public sealed class HttpSettings
 {
     /// <summary>Kestrel bind addresses, e.g. "http://0.0.0.0:5080".</summary>
     public string Urls { get; init; } = "http://0.0.0.0:5080";
+}
+
+public sealed class StorageSettings
+{
+    /// <summary>
+    /// Settings file the assistant writes and that also holds the chat allow/deny lists. It is
+    /// git-ignored; a container points it into a writable volume (see the Dockerfile).
+    /// </summary>
+    public const string DefaultLocalConfigFile = "appsettings.local.json";
+
+    /// <summary>Local settings file. Relative paths resolve against the content root.</summary>
+    public string LocalConfigFile { get; init; } = DefaultLocalConfigFile;
 }
