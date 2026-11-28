@@ -13,6 +13,10 @@ endpoint that lets Gitea push notifications back into the group (into the matchi
 
 Everything runs in **a single process**: TelegramBotBase (long polling) + ASP.NET Core minimal API (Kestrel).
 
+A **first-start assistant** sets the whole thing up interactively: it validates the bot token,
+finds the chats that write to the bot and determines the target group and topic. Unknown chats
+are either released by an admin through a button or ignored completely (**stealth mode**).
+
 ---
 
 ## 1. Setup
@@ -24,39 +28,100 @@ Everything runs in **a single process**: TelegramBotBase (long polling) + ASP.NE
    - run `/setprivacy` with BotFather → **Disable**, **and**
    - grant the bot admin rights in the group (more reliable).
 
-### 1.2 Find the chat ID and topic ID
+### 1.2 First-start assistant
+
+Start the bot with an incomplete configuration and it opens an assistant that asks for
+everything, checks it against the real APIs and writes the result to
+`appsettings.local.json` next to the executable:
+
+```bash
+dotnet run --project GiteaMirrorBot
+```
+
+| Step | What happens |
+|---|---|
+| 1 — Instance name | free label for this installation (e.g. `Floh's repo-archive`); it appears in the welcome, status and approval messages, which matters when several mirror instances share a group |
+| 2 — Telegram token | typed masked (`•`), verified live with `getMe`; a wrong or unreachable token can be retried |
+| 3 — Chats | the bot listens while you write to it from **every** chat that belongs to it; a live table shows chat id, type, name, first-seen time and the last message |
+| 4 — Target chat | the chat the bot posts its questions into. Shortest way: post the displayed **4-digit code** into that group/topic — the bot then knows the chat **and** the forum topic automatically. Otherwise pick the chat from the list and confirm the topic. Topics only exist in groups: for a **private chat** nothing is asked and no topic is stored |
+| 5 — Admin chats | private chats that are allowed to approve or decline new chats |
+| 6 — Gitea | base URL and API key, verified against the mirror API (`GET /api/github/repositories`) |
+| 7 — New chats | ask the admins (default) or stay completely silent (stealth mode) |
+| 8 — Summary | everything is listed, and nothing is written until you confirm |
+
+| Switch | Effect |
+|---|---|
+| `--setup` | always runs the assistant, even with a complete configuration |
+| `--no-setup` | never runs it (use this for services and containers) |
+| no switch | runs only when the configuration is incomplete **and** stdin is a real console |
+
+Aborting (Ctrl+C or `q`) writes nothing. The assistant needs a console; with redirected input
+it refuses to start so a service can never hang in a prompt.
+
+### 1.3 Find the chat ID and topic ID
+
+Only needed when you configure by hand — the assistant determines both on its own.
+
 - The **group chat ID** is negative, usually `-100…`. You can read it in the bot's log
   (`Group session opened: …`) or via `/status`.
 - The **topic ID** (`message_thread_id`) of the GitHub topic: also visible in the log
   (`… / topic 42 …`). `0` or omitted = the General topic.
 
-### 1.3 Configuration
-Fill in `GiteaMirrorBot/appsettings.json` (template: `appsettings.example.json`).
-Alternatively, pass secrets that should not be committed via environment variables:
+### 1.4 Configuration
 
-| Variable | overrides |
-|---|---|
-| `API_KEY` | `Telegram:ApiKey` |
-| `GITEA_API_KEY` | `Gitea:ApiKey` (`GITEA_TOKEN` is still accepted) |
-| `GITEA_BASE_URL` | `Gitea:BaseUrl` |
+`appsettings.json` is **not** part of the repository (it holds credentials). Use one of:
 
-Private overrides without touching `appsettings.json`: `appsettings.local.json`
-(loaded automatically when present).
+1. the assistant above → `appsettings.local.json`,
+2. a copy of `appsettings.example.json`, or
+3. environment variables — they always win over the files.
 
 ```json
 {
-  "Telegram": { "ApiKey": "123:ABC", "GroupId": -1001234567890, "TopicId": 0 },
-  "Gitea":    { "BaseUrl": "https://gitea.example.com", "ApiKey": "" },
-  "Http":     { "Urls": "http://0.0.0.0:5080" }
+  "Instance": { "Name": "My repo-archive" },
+  "Telegram": {
+    "ApiKey": "123:ABC",
+    "GroupId": -1001234567890,
+    "TopicId": 0,
+    "AdminChatIds": [123456789],
+    "AllowedChatIds": [-1001234567890, 123456789],
+    "DeniedChatIds": [],
+    "ApprovalEnabled": true
+  },
+  "Gitea":    { "BaseUrl": "https://gitea.example.com", "ApiKey": "…" },
+  "Http":     { "Urls": "http://0.0.0.0:5080" },
+  "Storage":  { "LocalConfigFile": "appsettings.local.json" }
 }
 ```
+
+| Key | Environment variable | Required | Meaning |
+|---|---|---|---|
+| `Instance:Name` | `INSTANCE_NAME` | no | label in the welcome, status and approval messages (default `GiteaMirrorBot`) |
+| `Telegram:ApiKey` | `API_KEY` | yes, secret | bot token from @BotFather |
+| `Telegram:GroupId` | `Telegram__GroupId` | yes | target chat; the bot posts questions and Gitea notifications here |
+| `Telegram:TopicId` | `Telegram__TopicId` | no | forum topic inside that chat, `0` = General topic (irrelevant for a private chat) |
+| `Telegram:AdminChatIds` | `Telegram__AdminChatIds` | for approval | private chats allowed to decide over new chats (array or comma separated) |
+| `Telegram:AllowedChatIds` | `Telegram__AllowedChatIds` | no | chats that may use the bot without an approval question; the assistant and every approval add ids here |
+| `Telegram:DeniedChatIds` | `Telegram__DeniedChatIds` | no | chats an admin declined; they stay blocked until `/forget` removes the id |
+| `Telegram:ApprovalEnabled` | `Telegram__ApprovalEnabled` | no | `false` (default) = stealth mode, unknown chats get no answer |
+| `Gitea:BaseUrl` | `GITEA_BASE_URL` | yes | Gitea instance with the gitea-mirror-api plugin |
+| `Gitea:ApiKey` | `GITEA_API_KEY` | yes, secret | sent as the `x-api-key` header (`GITEA_TOKEN` is still accepted) |
+| `Http:Urls` | `Http__Urls` | no | Kestrel bind addresses, default `http://0.0.0.0:5080` |
+| `Storage:LocalConfigFile` | `Storage__LocalConfigFile` | no | the single writable settings file, default `appsettings.local.json` next to the binary (absolute paths allowed) |
+
+Private overrides without touching `appsettings.json`: `appsettings.local.json`
+(loaded automatically when present, ignored by Git). The assistant **and** the approval flow write
+into that one file: released and declined chat ids are kept there as `Telegram:AllowedChatIds`
+and `Telegram:DeniedChatIds`, so a decision survives a restart and can be edited by hand.
 
 If required values are missing or blank, startup prints all missing settings to standard error
 and exits with code `1`, without throwing a validation exception. The message includes the
 configuration keys, corresponding environment variables, and the template file location.
 Required values are `Telegram:ApiKey`, a nonzero `Telegram:GroupId`, `Gitea:BaseUrl`, and
 `Gitea:ApiKey`. `Http:Urls` has a default but must not be explicitly blank.
-`Telegram:TopicId` is optional (`0` = General topic).
+`Telegram:TopicId` is optional (`0` = General topic) and unused when `Telegram:GroupId` is a
+private chat. Enabling `Telegram:ApprovalEnabled`
+without any `Telegram:AdminChatIds` also counts as incomplete, because the question could
+never be answered.
 
 ---
 
@@ -69,16 +134,28 @@ dotnet run --project GiteaMirrorBot
 Output on startup:
 
 ```
-╔══════════════════════════════════════════════════════════════
-║ GiteaMirrorBot
-║ Gitea webhook endpoint : http://0.0.0.0:5080/api/gitea/webhook
-║ Health check           : http://0.0.0.0:5080/health
-║ Gitea base URL         : https://gitea.example.com
-║ Target group           : -1001234567890
-╚══════════════════════════════════════════════════════════════
+╭──────────────────────────── Floh's repo-archive ─────────────────────────────╮
+│ Gitea webhook endpoint : http://0.0.0.0:5080/api/gitea/webhook               │
+│ Health check           : http://0.0.0.0:5080/health                         │
+│ Gitea base URL         : https://gitea.example.com                          │
+│ Gitea API key          : set (header x-api-key)                             │
+│ Target chat            : -1001234567890 (topic 42)                          │
+│ New chats              : on, 2 admin chat(s)                                │
+╰─────────────────────────────────────────────────────────────────────────────╯
 ```
 
-Bot commands: `/start`, `/help`, `/status`.
+Bot commands:
+
+| Command | Who | Purpose |
+|---|---|---|
+| `/start` | everyone allowed | short usage description |
+| `/help` | everyone allowed | command list, includes the instance name |
+| `/status` | everyone allowed | endpoint, chat id, topic, approval state |
+| `/chats` | admin | approved and declined chats |
+| `/pending` | admin | open approval questions |
+| `/approve <chat id>` | admin | release a chat without the button |
+| `/deny <chat id>` | admin | block a chat |
+| `/forget <chat id>` | admin | drop a chat from both lists, so it can ask again |
 
 ---
 
@@ -135,6 +212,10 @@ Create a private `bot.env` file outside the repository:
 API_KEY=replace-with-your-BotFather-token
 Telegram__GroupId=-1001234567890
 Telegram__TopicId=0
+INSTANCE_NAME=My repo-archive
+Telegram__AdminChatIds=123456789,987654321
+Telegram__AllowedChatIds=-1001234567890,123456789
+Telegram__ApprovalEnabled=true
 GITEA_BASE_URL=https://gitea-mirror.example.com
 GITEA_API_KEY=replace-with-your-gitea-mirror-api-key
 Http__Urls=http://0.0.0.0:5080
@@ -147,7 +228,12 @@ Http__Urls=http://0.0.0.0:5080
 | `GITEA_BASE_URL` | Yes | URL of the Gitea mirror service |
 | `GITEA_API_KEY` | Yes, secret | Mirror service API key, sent as `x-api-key` |
 | `Telegram__TopicId` | No | Forum topic ID; defaults to `0` (General) |
+| `Telegram__AdminChatIds` | No | Comma separated private chat IDs allowed to approve new chats |
+| `Telegram__AllowedChatIds` | No | Comma separated chat IDs that may use the bot without being approved |
+| `Telegram__ApprovalEnabled` | No | `true` asks the admins, `false` (default) stays silent |
+| `INSTANCE_NAME` | No | Label used in the welcome, status and approval messages |
 | `Http__Urls` | No | Bind address; defaults to `http://0.0.0.0:5080` |
+| `Storage__LocalConfigFile` | No | Writable settings file; the image defaults it to `/data/appsettings.local.json` |
 
 The Gitea API key must belong to the service implementing the `/api/sync/*`
 and `/api/job/*` endpoints. It is not a GHCR token.
@@ -206,7 +292,14 @@ application settings to the container:
 | `GITEA_BASE_URL` | Yes | URL of the Gitea mirror service |
 | `GITEA_API_KEY` | Yes, secret | Mirror service API key, sent as `x-api-key` |
 | `TELEGRAM_TOPIC_ID` | No | Forum topic ID; defaults to `0` (General) |
+| `TELEGRAM_ADMIN_CHAT_IDS` | No | Comma separated private chat IDs allowed to approve new chats |
+| `TELEGRAM_ALLOWED_CHAT_IDS` | No | Comma separated chat IDs that may use the bot without being approved |
+| `TELEGRAM_APPROVAL_ENABLED` | No | `true` asks the admins, `false` (default) stays silent |
+| `INSTANCE_NAME` | No | Label used in the welcome, status and approval messages |
 | `IMAGE_TAG` | No | Image tag; defaults to `edge` |
+
+Released and declined chats are stored in `/data/appsettings.local.json` and kept in the named
+volume `giteamirror-state`, so an approval survives a container restart.
 
 The Gitea API key must belong to the service implementing the `/api/sync/*`
 and `/api/job/*` endpoints. It is not a GHCR token.
@@ -275,22 +368,49 @@ Duplicate questions for the same link in the same group are suppressed while the
 
 ![Backup an organization](Assets/screen-02-save-orga.png)
 
-### Only the configured group is handled
+### Which chats may use the bot
 
-Telegram delivers updates for **every** chat the bot is a member of. Therefore
-`Telegram/ChatGuard.cs` checks `Telegram:GroupId` at every entry point:
+Telegram delivers updates for **every** chat the bot is a member of, so
+`Telegram/ChatAccessPolicy.cs` decides at every entry point (`StartForm`, the watcher forms,
+the callbacks and the commands) what is allowed:
 
-| Entry point | Behaviour in a foreign chat |
+| Access | How it is reached | Behaviour |
+|---|---|---|
+| `AdminChat` | listed in `Telegram:AdminChatIds` | full access, receives the approval questions and the admin commands |
+| `ApprovedChat` | released by an admin or listed in `Telegram:AllowedChatIds` | full access |
+| `AllowedGroup` | equals `Telegram:GroupId` | full access (the classic setup) |
+| `DeniedChat` | declined by an admin | silently ignored |
+| `UnknownChat` | nothing configured for this chat | the approval flow below decides |
+| `NotConfigured` | neither `GroupId` nor `AdminChatIds` set | the bot deliberately does nothing anywhere |
+
+`Telegram/ChatGuard.cs` still guards the configured group itself. In addition, a callback must
+come from the same chat the question was posted in – a forwarded question message in another
+group therefore never triggers a backup.
+
+### New chats: approval or stealth mode
+
+An unknown chat contacts the bot (any message, not only `/start`):
+
+1. `Telegram:ApprovalEnabled = false` → **stealth mode**: the bot ignores the chat completely,
+   no answer, no hint that a bot exists.
+2. `Telegram:ApprovalEnabled = true` → every admin chat receives the question *"A new chat
+   wants to use the bot …"* with the chat name, type and id, plus **Approve** / **Deny** buttons.
+   The unknown chat itself gets **no** answer while the question is open.
+3. The **first** admin that clicks decides. All other copies of the question are edited to
+   "✅ approved / ⛔ denied (by admin chat …)", so nobody else can answer. A late click on the
+   original button is not possible (the buttons are gone); the answer is confirmed in the
+   admin chat.
+4. After an approval the released chat receives a short welcome message – the only moment it
+   notices anything.
+
+| Detail | Value |
 |---|---|
-| `StartForm.OpenGroup/OpenSupergroup` | Session stays on the inactive start form → `GroupWatchForm` is never opened |
-| `GroupWatchForm.OnMessage/OnMessageEdit` | Message ignored (debug log) |
-| `GroupWatchForm.Action` (inline buttons) | Callback discarded, alert popup "The bot is not active in this chat." |
-| `/status` | No answer (the status output contains the chat ID and webhook address) |
-
-In addition, a callback must come from the same chat the question was posted in – a
-forwarded question message in another group therefore never triggers a backup. If
-`Telegram:GroupId` is not set, the bot deliberately processes nothing at all. Private chats
-(positive chat IDs) are always inactive.
+| Decisions are stored in | `Telegram:AllowedChatIds` / `Telegram:DeniedChatIds` inside `appsettings.local.json`, so they survive a restart |
+| One question per chat | a chatty user cannot flood the admins |
+| Unanswered questions | expire after 30 minutes, afterwards the chat may try again |
+| Declined chats | stay blocked; `/forget <chat id>` releases them for a new attempt |
+| Chat names | only the ids are stored; after a restart `/chats` shows the name again as soon as the chat writes once |
+| Admin commands | `/chats`, `/pending`, `/approve`, `/deny`, `/forget` |
 
 ### Payload sent to Gitea
 
@@ -449,8 +569,8 @@ Two request files let you call everything straight from Visual Studio
 | `GiteaMirrorBot/giteamirrorbot-api.http` | the bot's own endpoints (`/health`, `/api/gitea/webhook`) |
 
 The variables at the top (`@baseUrl`, `@api_key`, `@test_org`, `@test_repo`) are pre-filled with
-the public test organization `Dev-DHCIP`; paste the real API key from `appsettings.json` – the key
-is intentionally not stored in the repository.
+the public test organization `Dev-DHCIP`; paste the real API key from `appsettings.local.json` –
+the key is intentionally not stored in the repository.
 
 ---
 
@@ -460,10 +580,16 @@ is intentionally not stored in the repository.
 dotnet test GiteaMirrorBot.Tests
 ```
 
-85 tests cover link detection (repository vs. organization, path stubs, reserved owners,
-foreign domains, duplicates), the chat guard (`ChatGuard`), the mirror-job payloads, id
-resolution from the sync response (`GiteaSyncResponse`), the catalog fallback
-(`GiteaCatalogService`) and the status message (`BackupProgress`).
+168 tests cover link detection (repository vs. organization, path stubs, reserved owners,
+foreign domains, duplicates), the chat guard (`ChatGuard`), the access decision
+(`ChatAccessPolicy`), the chat allowlist and its settings file (`ChatRegistry`), the routing entry
+point (`StartFormRoutingTests` – released, declined and unknown chats) and the shared form guard
+(`FormGuardTests` – button presses, bot commands and ordinary messages), the approval flow
+(`ChatApprovalStore`/`ChatApprovalService`, including stealth mode and "only admins may
+decide"), the configuration writer (`ConfigWriter`, including the guard for
+`appsettings.json`), the mirror-job payloads, id resolution from the sync response
+(`GiteaSyncResponse`), the catalog fallback (`GiteaCatalogService`), the status message
+(`BackupProgress`) and every configuration key the assistant added.
 
 Offline smoke test without Telegram/Gitea:
 
@@ -497,15 +623,25 @@ each build as a ZIP archive:
 
 ```
 GiteaMirrorBot/
-├─ Program.cs                     host, DI, console banner for the endpoint
-├─ BotHostedService.cs            bot lifecycle (start/stop) inside the web host
+├─ Program.cs                     host, DI, first-start assistant trigger, console banner
+├─ BotHostedService.cs            bot lifecycle (start/stop) + commands incl. admin commands
 ├─ SelfTest.cs                    offline smoke test of link detection
-├─ ServiceRegistration.cs         DI wiring
+├─ ServiceRegistration.cs         configuration reading + DI wiring
 ├─ gitea-mirror-api.http          manual test harness for the Gitea Mirror API
 ├─ giteamirrorbot-api.http              manual test harness for the bot's own endpoints
 ├─ Configuration/AppSettings.cs   configuration + validation
-├─ Forms/StartForm.cs             splitter form: private → help, group → watcher
-├─ Forms/GroupWatchForm.cs        reads every group message, buttons, callbacks
+├─ Setup/SetupWizard.cs           first-start assistant (Spectre.Console)
+├─ Setup/ChatDiscovery.cs         temporary bot that records chats while the assistant runs
+├─ Setup/DiscoveryForm.cs         form that only forwards messages to the recorder
+├─ Setup/SetupCode.cs             4-digit code identifying the target chat/topic
+├─ Setup/DiscoveredChat.cs        one chat found during setup
+├─ Setup/SecretPrompt.cs          masked console input for tokens and keys
+├─ Setup/ConfigWriter.cs          merges the result into appsettings.local.json
+├─ Forms/StartForm.cs             splitter form: routes every chat to the right form
+├─ Forms/GroupWatchForm.cs        watcher for the configured group
+├─ Forms/PrivateWatchForm.cs      watcher for approved private chats
+├─ Forms/AdminForm.cs             admin chats: watcher + approval buttons
+├─ Forms/ApprovalCallbacks.cs     approve/deny callback handling shared by the forms
 ├─ Forms/HelpForm.cs              short usage description (private chats)
 ├─ Analysis/GitHubLinkAnalyzer.cs link detection, repository/organization decision
 ├─ Analysis/GitHubLink.cs         model (kind, owner, repo, canonical URL)
@@ -513,14 +649,22 @@ GiteaMirrorBot/
 ├─ Telegram/BackupProgress.cs     "In progress" message kept up to date via edits
 ├─ Telegram/Html.cs               HTML escaping for Telegram messages
 ├─ Telegram/ChatGuard.cs          only reacts in Telegram:GroupId (groups, callbacks, /status)
+├─ Telegram/ChatAccessPolicy.cs   admin / approved / group / declined / unknown decision
+├─ Telegram/BotTokenValidator.cs  assistant check: getMe against the Telegram API
 ├─ Gitea/GiteaApiClient.cs        POST /api/sync/…, GET /api/github/repositories, POST /api/job/mirror-…
+├─ Gitea/GiteaKeyValidator.cs     assistant check: the API key against the mirror API
 ├─ Gitea/GiteaSyncRequest.cs      create payloads (owner/repo, org)
 ├─ Gitea/GiteaSyncResponse.cs     sync response DTOs (record ids on 200 and 409)
 ├─ Gitea/GiteaJobRequest.cs       mirror-job payloads (repositoryIds, organizationIds)
 ├─ Gitea/GitHubRepositoryEntry.cs model for GET /api/github/repositories
 ├─ Gitea/GiteaCatalogService.cs   GitHub link → ids for the mirror jobs (cached, fallback only)
 ├─ Services/BackupService.cs      create → mirror job → delete question → report
-├─ Services/PendingRequestStore.cs open questions (short callback ids)
+├─ Services/PendingRequestStore.cs open backup questions (short callback ids)
+├─ Services/LinkWatcher.cs        link detection, question and callbacks for all watchers
+├─ Services/ChatRegistry.cs       approved/declined chats, kept in the local settings file
+├─ Services/ChatApprovalStore.cs  open approval questions (one per chat)
+├─ Services/ChatApprovalService.cs question to the admins, first click wins, stealth mode
+├─ Services/ValidationResult.cs   valid / invalid / unreachable for both validators
 ├─ Services/NotificationRouter.cs Gitea notification → group/topic
 ├─ Services/BotServices.cs        composition root for the forms
 └─ Web/GiteaWebhookEndpoint.cs    minimal API endpoints
@@ -530,8 +674,13 @@ GiteaMirrorBot/
 
 ## 8. Notes / limitations
 
-- Open questions live **in memory** and are gone after a restart; the buttons that were already
-  sent then answer "This request is no longer open."
+- Open **backup** questions live **in memory** and are gone after a restart; the buttons that
+  were already sent then answer "This request is no longer open."
+- **Approvals are persisted** as chat ids in `appsettings.local.json` (`Telegram:AllowedChatIds`
+  / `Telegram:DeniedChatIds`). Open approval questions are not: after a
+  restart an unknown chat simply asks again.
+- The assistant only writes `appsettings.local.json`; the versioned `appsettings.json` is
+  excluded from Git and is never written by the bot.
 - `UseSingleThread` preserves the order of the group messages; the Gitea operation deliberately
   runs asynchronously so the group is never blocked.
 - The bot ignores **its own** messages (no feedback loop with its own answers).
