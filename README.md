@@ -35,7 +35,7 @@ everything, checks it against the real APIs and writes the result to
 `appsettings.local.json` next to the executable:
 
 ```bash
-dotnet run --project GiteaMirrorBot
+dotnet run --project src/GiteaMirrorBot
 ```
 
 | Step | What happens |
@@ -52,7 +52,7 @@ dotnet run --project GiteaMirrorBot
 
 **First-start assistant** – the chat discovery step, the table updates while you write to the bot:
 
-![First-start assistant](Assets/screen-03-setup-assistant.png)
+![First-start assistant](docs/assets/screen-03-setup-assistant.png)
 
 | Switch | Effect |
 |---|---|
@@ -138,7 +138,7 @@ never be answered.
 ## 2. Running the bot
 
 ```bash
-dotnet run --project GiteaMirrorBot
+dotnet run --project src/GiteaMirrorBot
 ```
 
 Output on startup:
@@ -392,17 +392,17 @@ Duplicate questions for the same link in the same group are suppressed while the
 
 **Repository** – the bot detected a repository link and asks whether to queue the backup:
 
-![Backup a repository](Assets/screen-01-save-repo.png)
+![Backup a repository](docs/assets/screen-01-save-repo.png)
 
 **Organization** – the whole organization including all of its repositories
 (`/api/sync/organization` followed by `/api/job/mirror-org`):
 
-![Backup an organization](Assets/screen-02-save-orga.png)
+![Backup an organization](docs/assets/screen-02-save-orga.png)
 
 ### Which chats may use the bot
 
 Telegram delivers updates for **every** chat the bot is a member of, so
-`Telegram/ChatAccessPolicy.cs` decides at every entry point (`StartForm`, the watcher forms,
+`src/GiteaMirrorBot.Core/Chats/ChatAccessPolicy.cs` decides at every entry point (`StartForm`, the watcher forms,
 the callbacks and the commands) what is allowed:
 
 | Access | How it is reached | Behaviour |
@@ -414,7 +414,7 @@ the callbacks and the commands) what is allowed:
 | `UnknownChat` | nothing configured for this chat | the approval flow below decides |
 | `NotConfigured` | neither `GroupId` nor `AdminChatIds` set | the bot deliberately does nothing anywhere |
 
-`Telegram/ChatGuard.cs` still guards the configured group itself. In addition, a callback must
+`src/GiteaMirrorBot.Core/Chats/ChatGuard.cs` still guards the configured group itself. In addition, a callback must
 come from the same chat the question was posted in – a forwarded question message in another
 group therefore never triggers a backup.
 
@@ -457,7 +457,7 @@ Organization → `POST {Gitea:BaseUrl}/api/sync/organization`
 { "org": "my-org" }
 ```
 
-The DTOs live in `Gitea/GiteaSyncRequest.cs` (`RepositorySyncRequest`, `OrganizationSyncRequest`).
+The DTOs live in `src/GiteaMirrorBot.Core/Gitea/GiteaSyncRequest.cs` (`RepositorySyncRequest`, `OrganizationSyncRequest`).
 Since API v3.45.0 the optional `role` field is no longer sent – Gitea applies its own default.
 The API key from `Gitea:ApiKey` is sent with every request in the **`x-api-key`** header
 (header name: `GiteaApiClient.ApiKeyHeader`). If the key is missing, startup aborts with a
@@ -482,7 +482,7 @@ Organization → `POST {Gitea:BaseUrl}/api/job/mirror-org`
 
 The ids are taken **straight from the sync response** – Gitea returns the stored record
 (`organization` / `repository` including its `id`) both on `200` and on `409 Conflict`
-(`Gitea/GiteaSyncResponse.cs`, parsed by `GiteaApiClient.ParseSyncResponse`). A `409` therefore
+(`src/GiteaMirrorBot.Core/Gitea/GiteaSyncResponse.cs`, parsed by `GiteaApiClient.ParseSyncResponse`). A `409` therefore
 no longer ends the flow: the existing record is simply mirrored again.
 
 Example of a catalog record as returned by `GET {Gitea:BaseUrl}/api/github/repositories`:
@@ -501,7 +501,7 @@ Example of a catalog record as returned by `GET {Gitea:BaseUrl}/api/github/repos
 }
 ```
 
-Fallback (`Gitea/GiteaCatalogService.cs`) – used only when the sync response carries no id:
+Fallback (`src/GiteaMirrorBot.Core/Gitea/GiteaCatalogService.cs`) – used only when the sync response carries no id:
 
 | Link type | Lookup | Job |
 |---|---|---|
@@ -524,7 +524,7 @@ Result in the group: `✅ Backed up`, `⚠️ Created, mirror job pending` (crea
 The operation consists of three to four HTTP round trips, so it can take anywhere from a few
 seconds to several minutes. So the group does not just stare at an unanswered question during
 that time, the bot posts a status message right after the click and **keeps editing it** –
-exactly one message per operation, not one per step (`Telegram/BackupProgress.cs`).
+exactly one message per operation, not one per step (`src/GiteaMirrorBot.Telegram/Mirroring/BackupProgress.cs`).
 
 ```
 ⏳ In progress
@@ -600,8 +600,8 @@ Two request files let you call everything straight from Visual Studio
 
 | File | Target |
 |---|---|
-| `GiteaMirrorBot/gitea-mirror-api.http` | the Gitea Mirror API itself – catalog, sync, mirror jobs and the v3.45.0 error cases |
-| `GiteaMirrorBot/giteamirrorbot-api.http` | the bot's own endpoints (`/`, `/health`, `/api/gitea/webhook`) |
+| `src/GiteaMirrorBot/gitea-mirror-api.http` | the Gitea Mirror API itself – catalog, sync, mirror jobs and the v3.45.0 error cases |
+| `src/GiteaMirrorBot/giteamirrorbot-api.http` | the bot's own endpoints (`/`, `/health`, `/api/gitea/webhook`) |
 
 The variables at the top (`@baseUrl`, `@api_key`, `@test_org`, `@test_repo`) are pre-filled with
 the public test organization `Dev-DHCIP`; paste the real API key from `appsettings.local.json` –
@@ -612,17 +612,17 @@ the key is intentionally not stored in the repository.
 ## 5. Tests
 
 ```bash
-dotnet test GiteaMirrorBot.Tests
+dotnet test
 ```
 
-173 tests cover link detection (repository vs. organization, path stubs, reserved owners,
-foreign domains, duplicates), the chat guard (`ChatGuard`), the access decision
+178 tests cover link detection (repository vs. organization, path stubs, reserved owners,
+foreign domains, duplicates, links in Telegram messages via `MessageLinks`), the chat guard (`ChatGuard`), the access decision
 (`ChatAccessPolicy`), the chat allowlist and its settings file (`ChatRegistry`), the routing entry
 point (`StartFormRoutingTests` – released, declined and unknown chats) and the shared form guard
 (`FormGuardTests` – button presses, bot commands and ordinary messages), the approval flow
 (`ChatApprovalStore`/`ChatApprovalService`, including stealth mode and "only admins may
 decide"), the configuration writer (`ConfigWriter`, including the guard for
-`appsettings.json`), the environment handling (`ReadEnv` – a blank variable never overrides a value
+`appsettings.json`), the environment handling (`SettingsReader.ReadEnv` – a blank variable never overrides a value
 from the settings file), the mirror-job payloads, id resolution from the sync response
 (`GiteaSyncResponse`), the catalog fallback (`GiteaCatalogService`), the status message
 (`BackupProgress`) and every configuration key the assistant added.
@@ -630,7 +630,7 @@ from the settings file), the mirror-job payloads, id resolution from the sync re
 Offline smoke test without Telegram/Gitea:
 
 ```bash
-dotnet run --project GiteaMirrorBot -- --selftest
+dotnet run --project src/GiteaMirrorBot -- --selftest
 ```
 
 ---
@@ -657,54 +657,68 @@ each build as a ZIP archive:
 
 ## 7. Project structure
 
+The code is split into three projects with a one-way dependency
+`GiteaMirrorBot.Core` ← `GiteaMirrorBot.Telegram` ← `GiteaMirrorBot`. Core knows nothing about
+Telegram, Spectre.Console or ASP.NET Core; package versions live in `Directory.Packages.props`.
+
 ```
-GiteaMirrorBot/
-├─ Program.cs                     host, DI, first-start assistant trigger, console banner
-├─ BotHostedService.cs            bot lifecycle (start/stop) + commands incl. admin commands
-├─ SelfTest.cs                    offline smoke test of link detection
-├─ ServiceRegistration.cs         configuration reading + DI wiring
-├─ gitea-mirror-api.http          manual test harness for the Gitea Mirror API
-├─ giteamirrorbot-api.http              manual test harness for the bot's own endpoints
-├─ Configuration/AppSettings.cs   configuration + validation
-├─ Setup/SetupWizard.cs           first-start assistant (Spectre.Console)
-├─ Setup/ChatDiscovery.cs         temporary bot that records chats while the assistant runs
-├─ Setup/DiscoveryForm.cs         form that only forwards messages to the recorder
-├─ Setup/SetupCode.cs             4-digit code identifying the target chat/topic
-├─ Setup/DiscoveredChat.cs        one chat found during setup
-├─ Setup/SecretPrompt.cs          masked console input for tokens and keys
-├─ Setup/ConfigWriter.cs          merges the result into appsettings.local.json
-├─ Forms/StartForm.cs             splitter form: routes every chat to the right form
-├─ Forms/GroupWatchForm.cs        watcher for the configured group
-├─ Forms/PrivateWatchForm.cs      watcher for approved private chats
-├─ Forms/AdminForm.cs             admin chats: watcher + approval buttons
-├─ Forms/ApprovalCallbacks.cs     approve/deny callback handling shared by the forms
-├─ Forms/HelpForm.cs              short usage description (private chats)
-├─ Analysis/GitHubLinkAnalyzer.cs link detection, repository/organization decision
-├─ Analysis/GitHubLink.cs         model (kind, owner, repo, canonical URL)
-├─ Telegram/TopicSender.cs        always sends into the right forum topic (+ edit for status)
-├─ Telegram/BackupProgress.cs     "In progress" message kept up to date via edits
-├─ Telegram/Html.cs               HTML escaping for Telegram messages
-├─ Telegram/ChatGuard.cs          only reacts in Telegram:GroupId (groups, callbacks, /status)
-├─ Telegram/ChatAccessPolicy.cs   admin / approved / group / declined / unknown decision
-├─ Telegram/BotTokenValidator.cs  assistant check: getMe against the Telegram API
-├─ Gitea/GiteaApiClient.cs        POST /api/sync/…, GET /api/github/repositories, POST /api/job/mirror-…
-├─ Gitea/GiteaKeyValidator.cs     assistant check: the API key against the mirror API
-├─ Gitea/GiteaSyncRequest.cs      create payloads (owner/repo, org)
-├─ Gitea/GiteaSyncResponse.cs     sync response DTOs (record ids on 200 and 409)
-├─ Gitea/GiteaJobRequest.cs       mirror-job payloads (repositoryIds, organizationIds)
-├─ Gitea/GitHubRepositoryEntry.cs model for GET /api/github/repositories
-├─ Gitea/GiteaCatalogService.cs   GitHub link → ids for the mirror jobs (cached, fallback only)
-├─ Services/BackupService.cs      create → mirror job → delete question → report
-├─ Services/PendingRequestStore.cs open backup questions (short callback ids)
-├─ Services/LinkWatcher.cs        link detection, question and callbacks for all watchers
-├─ Services/ChatRegistry.cs       approved/declined chats, kept in the local settings file
-├─ Services/ChatApprovalStore.cs  open approval questions (one per chat)
-├─ Services/ChatApprovalService.cs question to the admins, first click wins, stealth mode
-├─ Services/ValidationResult.cs   valid / invalid / unreachable for both validators
-├─ Services/NotificationRouter.cs Gitea notification → group/topic
-├─ Services/BotServices.cs        composition root for the forms
-├─ Web/GiteaWebhookEndpoint.cs    minimal API endpoints
-└─ Web/StatusPage.cs              GET / – "the bot is running" (HTML/JSON)
+src/
+├─ GiteaMirrorBot.Core/                 domain logic without Telegram/console/web dependencies
+│  ├─ Configuration/AppSettings.cs      configuration + validation
+│  ├─ Configuration/SettingsReader.cs   reads appsettings + environment variables (blank = unset)
+│  ├─ Configuration/ConfigWriter.cs     merges the assistant result into appsettings.local.json
+│  ├─ GitHub/GitHubLinkAnalyzer.cs      link detection in text, repository/organization decision
+│  ├─ GitHub/GitHubLink.cs              model (kind, owner, repo, canonical URL)
+│  ├─ Gitea/GiteaApiClient.cs           POST /api/sync/…, GET /api/github/repositories, POST /api/job/mirror-…
+│  ├─ Gitea/GiteaKeyValidator.cs        assistant check: the API key against the mirror API
+│  ├─ Gitea/GiteaSyncRequest.cs         create payloads (owner/repo, org)
+│  ├─ Gitea/GiteaSyncResponse.cs        sync response DTOs (record ids on 200 and 409)
+│  ├─ Gitea/GiteaJobRequest.cs          mirror-job payloads (repositoryIds, organizationIds)
+│  ├─ Gitea/GitHubRepositoryEntry.cs    model for GET /api/github/repositories
+│  ├─ Gitea/GiteaCatalogService.cs      GitHub link → ids for the mirror jobs (cached, fallback only)
+│  ├─ Gitea/GiteaNotification.cs        webhook payload (title, message, type, timestamp)
+│  ├─ Chats/ChatGuard.cs                only reacts in Telegram:GroupId (groups, callbacks, /status)
+│  ├─ Chats/ChatAccessPolicy.cs         admin / approved / group / declined / unknown decision
+│  ├─ Chats/ChatRegistry.cs             approved/declined chats, kept in the local settings file
+│  ├─ Chats/ChatApprovalStore.cs        open approval questions (one per chat)
+│  ├─ Mirroring/PendingRequestStore.cs  open backup questions (short callback ids)
+│  └─ Common/ValidationResult.cs        valid / invalid / unreachable for both validators
+├─ GiteaMirrorBot.Telegram/             everything built on TelegramBotBase
+│  ├─ BotHostedService.cs               bot lifecycle (start/stop) + commands incl. admin commands
+│  ├─ BotServices.cs                    composition root for the forms
+│  ├─ TopicSender.cs                    always sends into the right forum topic (+ edit for status)
+│  ├─ TelegramChat.cs                   chat and topic id of incoming messages and callbacks
+│  ├─ Html.cs                           HTML escaping for Telegram messages
+│  ├─ BotTokenValidator.cs              assistant check: getMe against the Telegram API
+│  ├─ Forms/StartForm.cs                splitter form: routes every chat to the right form
+│  ├─ Forms/GroupWatchForm.cs           watcher for the configured group
+│  ├─ Forms/PrivateWatchForm.cs         watcher for approved private chats
+│  ├─ Forms/AdminForm.cs                admin chats: watcher + approval buttons
+│  ├─ Forms/ApprovalCallbacks.cs        approve/deny callback handling shared by the forms
+│  ├─ Forms/HelpForm.cs                 short usage description (private chats)
+│  ├─ Mirroring/LinkWatcher.cs          link detection, question and callbacks for all watchers
+│  ├─ Mirroring/MessageLinks.cs         collects the links of a message (entities + text)
+│  ├─ Mirroring/BackupService.cs        create → mirror job → delete question → report
+│  ├─ Mirroring/BackupProgress.cs       "In progress" message kept up to date via edits
+│  ├─ Chats/ChatApprovalService.cs      question to the admins, first click wins, stealth mode
+│  ├─ Notifications/NotificationRouter.cs  Gitea notification → group/topic
+│  ├─ Discovery/ChatDiscovery.cs        temporary bot that records chats while the assistant runs
+│  ├─ Discovery/DiscoveryForm.cs        form that only forwards messages to the recorder
+│  ├─ Discovery/DiscoveredChat.cs       one chat found during setup
+│  └─ Discovery/SetupCode.cs            4-digit code identifying the target chat/topic
+└─ GiteaMirrorBot/                      host (executable)
+   ├─ Program.cs                        host, first-start assistant trigger, console banner
+   ├─ ServiceRegistration.cs            DI wiring
+   ├─ SelfTest.cs                       offline smoke test of link detection
+   ├─ Setup/SetupWizard.cs              first-start assistant (Spectre.Console)
+   ├─ Setup/SecretPrompt.cs             masked console input for tokens and keys
+   ├─ Web/GiteaWebhookEndpoint.cs       minimal API endpoints
+   ├─ Web/StatusPage.cs                 GET / – "the bot is running" (HTML/JSON)
+   ├─ gitea-mirror-api.http             manual test harness for the Gitea Mirror API
+   └─ giteamirrorbot-api.http           manual test harness for the bot's own endpoints
+tests/
+└─ GiteaMirrorBot.Tests/                xUnit tests, grouped into Core/, Telegram/ and Host/
+docs/                                   planning documents and screenshots
 ```
 
 ---

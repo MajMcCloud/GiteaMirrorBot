@@ -79,7 +79,7 @@ public sealed class TelegramSettings
     /// <summary>
     /// Chat id of the group (negative). Target for notifications without an active session.
     /// Additional chats become active through the approval list or as admin chat
-    /// (see Telegram/ChatAccessPolicy.cs).
+    /// (see Chats/ChatAccessPolicy.cs).
     /// </summary>
     public long GroupId { get; init; }
 
@@ -91,7 +91,7 @@ public sealed class TelegramSettings
 
     /// <summary>
     /// Private chats whose users may approve or decline new chats. They may always talk to
-    /// the bot and receive the approval questions (see Telegram/ChatAccessPolicy.cs).
+    /// the bot and receive the approval questions (see Chats/ChatAccessPolicy.cs).
     /// </summary>
     public IReadOnlyList<long> AdminChatIds { get; init; } = Array.Empty<long>();
 
