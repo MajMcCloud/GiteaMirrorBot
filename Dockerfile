@@ -5,11 +5,13 @@ ARG TARGETARCH
 WORKDIR /src
 
 COPY Directory.Build.props Directory.Packages.props ./
-COPY GiteaMirrorBot/GiteaMirrorBot.csproj GiteaMirrorBot/
-RUN dotnet restore GiteaMirrorBot/GiteaMirrorBot.csproj -a $TARGETARCH
+COPY src/GiteaMirrorBot.Core/GiteaMirrorBot.Core.csproj src/GiteaMirrorBot.Core/
+COPY src/GiteaMirrorBot.Telegram/GiteaMirrorBot.Telegram.csproj src/GiteaMirrorBot.Telegram/
+COPY src/GiteaMirrorBot/GiteaMirrorBot.csproj src/GiteaMirrorBot/
+RUN dotnet restore src/GiteaMirrorBot/GiteaMirrorBot.csproj -a $TARGETARCH
 
-COPY GiteaMirrorBot/ GiteaMirrorBot/
-RUN dotnet publish GiteaMirrorBot/GiteaMirrorBot.csproj \
+COPY src/ src/
+RUN dotnet publish src/GiteaMirrorBot/GiteaMirrorBot.csproj \
     -c Release -a $TARGETARCH --no-restore --self-contained false \
     -p:UseAppHost=false -o /app/publish
 

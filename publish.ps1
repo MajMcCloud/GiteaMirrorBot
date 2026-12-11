@@ -34,7 +34,7 @@ param(
 $ErrorActionPreference = 'Stop'
 
 $SolutionRoot = $PSScriptRoot
-$ProjectDir   = Join-Path $SolutionRoot 'GiteaMirrorBot'
+$ProjectDir   = Join-Path $SolutionRoot 'src\GiteaMirrorBot'
 $Project      = Join-Path $ProjectDir 'GiteaMirrorBot.csproj'
 $PublishDir   = Join-Path $SolutionRoot 'Publish'
 $TempDir      = Join-Path $PublishDir '_temp'
