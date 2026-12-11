@@ -9,6 +9,10 @@ namespace GiteaMirrorBot.Telegram.Discovery;
 /// </summary>
 public class DiscoveryForm : SplitterForm
 {
+    private readonly ChatDiscovery _discovery;
+
+    public DiscoveryForm(ChatDiscovery discovery) => _discovery = discovery;
+
     public override async Task<bool> Open(MessageResult e)
     {
         Capture(e);
@@ -31,5 +35,5 @@ public class DiscoveryForm : SplitterForm
         await Task.CompletedTask;
     }
 
-    private static void Capture(MessageResult e) => ChatDiscovery.Current?.Capture(e.Message);
+    private void Capture(MessageResult e) => _discovery.Capture(e.Message);
 }

@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using GiteaMirrorBot.Core.Common;
+using Microsoft.Extensions.DependencyInjection;
 using Telegram.Bot.Types;
 using TelegramBotBase;
 using TelegramBotBase.Builder;
@@ -13,13 +14,9 @@ namespace GiteaMirrorBot.Telegram.Discovery;
 /// </summary>
 public sealed class ChatDiscovery
 {
-    private static ChatDiscovery? _current;
-
-    /// <summary>The forms are created by the framework, so the sink is reachable statically.</summary>
-    public static ChatDiscovery? Current => _current;
-
     private readonly string _token;
     private readonly ConcurrentDictionary<long, DiscoveredChat> _chats = new();
+    private ServiceProvider? _services;
     private BotBase? _bot;
 
     public ChatDiscovery(string token, int? setupCode = null)
@@ -56,11 +53,16 @@ public sealed class ChatDiscovery
 
     public async Task<ValidationResult> StartAsync()
     {
+        // The framework creates the forms itself; this container hands them this recorder.
+        _services = new ServiceCollection()
+            .AddSingleton(this)
+            .BuildServiceProvider();
+
         var bot = BotBaseBuilder
             .Create()
             .WithAPIKey(_token)
             .DefaultMessageLoop()
-            .WithStartForm<DiscoveryForm>()
+            .WithServiceProvider<DiscoveryForm>(_services)
             .NoProxy(throwPendingUpdates: true)
             .NoCommands()
             .NoSerialization()
@@ -68,7 +70,6 @@ public sealed class ChatDiscovery
             .UseSingleThread()
             .Build();
 
-        _current = this;
         _bot = bot;
 
         try
@@ -99,8 +100,11 @@ public sealed class ChatDiscovery
 
         _bot = null;
 
-        if (ReferenceEquals(_current, this))
-            _current = null;
+        if (_services is not null)
+        {
+            await _services.DisposeAsync();
+            _services = null;
+        }
     }
 
     /// <summary>Called by <see cref="DiscoveryForm"/> for every incoming message.</summary>
