@@ -4,6 +4,7 @@ FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 ARG TARGETARCH
 WORKDIR /src
 
+COPY Directory.Build.props Directory.Packages.props ./
 COPY GiteaMirrorBot/GiteaMirrorBot.csproj GiteaMirrorBot/
 RUN dotnet restore GiteaMirrorBot/GiteaMirrorBot.csproj -a $TARGETARCH
 

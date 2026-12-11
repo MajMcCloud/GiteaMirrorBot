@@ -6,12 +6,16 @@ on:
     tags: ['v*']
     paths:
       - 'GiteaMirrorBot/**'
+      - 'Directory.Build.props'
+      - 'Directory.Packages.props'
       - 'Dockerfile'
       - '.dockerignore'
       - '.github/workflows/docker-build.yml'
   pull_request:
     paths:
       - 'GiteaMirrorBot/**'
+      - 'Directory.Build.props'
+      - 'Directory.Packages.props'
       - 'Dockerfile'
       - '.dockerignore'
       - '.github/workflows/docker-build.yml'

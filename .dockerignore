@@ -1,4 +1,6 @@
 **
+!Directory.Build.props
+!Directory.Packages.props
 !GiteaMirrorBot/
 !GiteaMirrorBot/**
 GiteaMirrorBot/**/bin/

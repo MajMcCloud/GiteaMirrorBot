@@ -2,9 +2,6 @@
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <TargetFramework>net10.0</TargetFramework>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <Nullable>enable</Nullable>
     <RootNamespace>GiteaMirrorBot</RootNamespace>
     <InvariantGlobalization>false</InvariantGlobalization>
   </PropertyGroup>
@@ -14,8 +11,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="TelegramBotBase" Version="*" />
-    <PackageReference Include="Spectre.Console" Version="0.57.2" />
+    <PackageReference Include="TelegramBotBase" />
+    <PackageReference Include="Spectre.Console" />
   </ItemGroup>
 
   <ItemGroup>
