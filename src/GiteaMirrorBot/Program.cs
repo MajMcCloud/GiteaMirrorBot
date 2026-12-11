@@ -164,9 +164,6 @@ internal static class Program
 
     private static void ConfigureApp(WebApplication app)
     {
-        // Forms are created by TelegramBotBase (not by DI) -> publish composition root once.
-        app.Services.GetRequiredService<BotServices>().Publish();
-
         app.MapWebhook();
     }
 

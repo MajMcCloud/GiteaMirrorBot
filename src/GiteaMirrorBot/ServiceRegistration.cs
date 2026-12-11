@@ -44,18 +44,5 @@ public static class ServiceRegistration
 
         services.AddSingleton<BackupService>();
         services.AddSingleton<NotificationRouter>();
-
-        services.AddSingleton(sp => new BotServices
-        {
-            Sender = sp.GetRequiredService<TopicSender>(),
-            Backup = sp.GetRequiredService<BackupService>(),
-            Store = sp.GetRequiredService<PendingRequestStore>(),
-            Registry = sp.GetRequiredService<ChatRegistry>(),
-            Policy = sp.GetRequiredService<ChatAccessPolicy>(),
-            Approval = sp.GetRequiredService<ChatApprovalService>(),
-            Watcher = sp.GetRequiredService<LinkWatcher>(),
-            Settings = settings,
-            LoggerFactory = sp.GetRequiredService<ILoggerFactory>()
-        });
     }
 }

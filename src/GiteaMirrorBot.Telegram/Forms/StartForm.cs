@@ -1,8 +1,10 @@
 ﻿using GiteaMirrorBot.Core.Chats;
+using GiteaMirrorBot.Telegram.Chats;
 using Microsoft.Extensions.Logging;
 using System.Collections.Concurrent;
 using Telegram.Bot.Types;
 using TelegramBotBase.Base;
+using TelegramBotBase.DependencyInjection;
 using TelegramBotBase.Form;
 
 namespace GiteaMirrorBot.Telegram.Forms;
@@ -14,11 +16,25 @@ namespace GiteaMirrorBot.Telegram.Forms;
 /// </summary>
 public class StartForm : SplitterForm
 {
-    private static ILogger? _log;
-    private static ILogger Log => _log ??= BotServices.Current.LoggerFactory.CreateLogger<StartForm>();
-
     /// <summary>Chats whose decision has already been logged (keeps the log from flooding per message).</summary>
     private static readonly ConcurrentDictionary<long, byte> _loggedChats = new();
+
+    private readonly ChatAccessPolicy _policy;
+    private readonly ChatRegistry _registry;
+    private readonly ChatApprovalService _approval;
+    private readonly ILogger<StartForm> _log;
+
+    public StartForm(
+        ChatAccessPolicy policy,
+        ChatRegistry registry,
+        ChatApprovalService approval,
+        ILogger<StartForm> log)
+    {
+        _policy = policy;
+        _registry = registry;
+        _approval = approval;
+        _log = log;
+    }
 
     public override async Task<bool> Open(MessageResult e)
         => await RouteAsync(e, "private chat");
@@ -58,37 +74,39 @@ public class StartForm : SplitterForm
         if (message.Handled)
             return;
 
-        await ApprovalCallbacks.TryHandleAsync(message);
+        await ApprovalCallbacks.TryHandleAsync(message, _approval);
     }
 
     // ------------------------------------------------------------------ routing
 
     private async Task<bool> RouteAsync(MessageResult e, string kind)
     {
-        var services = BotServices.Current;
         var chatId = TelegramChat.ChatIdOf(e);
-        var access = services.Policy.Decide(chatId);
+        var access = _policy.Decide(chatId);
 
         // Names are not kept in the settings file, so they are learned again from each message.
         if (e.Message?.Chat is not null)
-            services.Registry.Note(Describe(e.Message));
+            _registry.Note(Describe(e.Message));
 
         switch (access)
         {
             case ChatAccessPolicy.Access.AdminChat:
-                LogOnce(chatId, () => Log.LogInformation(
+                LogOnce(chatId, () => _log.LogInformation(
                     "Admin session opened: {ChatId} ({Title})", chatId, SafeChatTitle()));
-                await NavigateTo(new AdminForm());
+                await this.NavigateTo<AdminForm>();
                 return true;
 
             case ChatAccessPolicy.Access.AllowedGroup:
             case ChatAccessPolicy.Access.ApprovedChat:
-                Log.LogInformation("{Kind} session opened: {ChatId} ({Title})", kind, chatId, SafeChatTitle());
-                await NavigateTo(chatId > 0 ? new PrivateWatchForm() : new GroupWatchForm());
+                _log.LogInformation("{Kind} session opened: {ChatId} ({Title})", kind, chatId, SafeChatTitle());
+                if (chatId > 0)
+                    await this.NavigateTo<PrivateWatchForm>();
+                else
+                    await this.NavigateTo<GroupWatchForm>();
                 return true;
 
             case ChatAccessPolicy.Access.DeniedChat:
-                LogOnce(chatId, () => Log.LogInformation(
+                LogOnce(chatId, () => _log.LogInformation(
                     "Ignoring chat {ChatId} ({Title}) – declined by an admin.", chatId, SafeChatTitle()));
                 return true;
 
@@ -105,17 +123,15 @@ public class StartForm : SplitterForm
     /// SA-04: asks the admins whether this chat may use the bot. With
     /// <c>Telegram:ApprovalEnabled = false</c> the message is dropped without any answer.
     /// </summary>
-    private static async Task RequestApprovalAsync(Message? message)
+    private async Task RequestApprovalAsync(Message? message)
     {
         var chat = message?.Chat;
         if (chat is null || chat.Id == 0)
             return;
 
-        var approval = BotServices.Current.Approval;
-
-        if (!approval.IsEnabled)
+        if (!_approval.IsEnabled)
         {
-            LogOnce(chat.Id, () => Log.LogInformation(
+            LogOnce(chat.Id, () => _log.LogInformation(
                 "Stealth mode: ignoring contact from chat {ChatId} ({Title}) – no approval question.",
                 chat.Id, chat.Title ?? chat.Username ?? "?"));
             return;
@@ -126,14 +142,14 @@ public class StartForm : SplitterForm
                     ?? string.Join(' ', new[] { chat.FirstName, chat.LastName }
                         .Where(s => !string.IsNullOrWhiteSpace(s)));
 
-        var request = await approval.RequestAsync(
+        var request = await _approval.RequestAsync(
             chat.Id,
             chat.Type.ToString(),
             title,
             chat.Username ?? message!.From?.Username ?? string.Empty);
 
         if (request is not null)
-            Log.LogInformation("Chat {ChatId} ({Title}) requested access.", chat.Id, request.DisplayName);
+            _log.LogInformation("Chat {ChatId} ({Title}) requested access.", chat.Id, request.DisplayName);
     }
 
     /// <summary>Private chats carry no title, only the first/last name of the person.</summary>

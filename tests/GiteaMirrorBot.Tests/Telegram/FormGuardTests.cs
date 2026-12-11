@@ -73,7 +73,7 @@ public class FormGuardTests
         var message = TextMessage("https://github.com/owner/repo");
 
         // The question is registered before it is sent, and tests have no bot attached.
-        await Assert.ThrowsAsync<InvalidOperationException>(() => new PrivateWatchForm().Load(message));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => bot.Create<PrivateWatchForm>().Load(message));
 
         Assert.Equal(1, bot.Questions.Count);
     }
@@ -83,7 +83,7 @@ public class FormGuardTests
     {
         using var bot = new BotContainer(allowed: [PrivateChat], denied: []);
 
-        await new GroupWatchForm().OnMessage(TextMessage("/start https://github.com/owner/repo", isCommand: true));
+        await bot.Create<GroupWatchForm>().OnMessage(TextMessage("/start https://github.com/owner/repo", isCommand: true));
 
         Assert.Equal(0, bot.Questions.Count);
     }

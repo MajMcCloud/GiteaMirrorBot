@@ -15,7 +15,9 @@ public class GroupWatchForm : GroupForm
     public const string ConfirmPrefix = LinkWatcher.ConfirmPrefix;
     public const string CancelPrefix = LinkWatcher.CancelPrefix;
 
-    private readonly BotServices _services = BotServices.Current;
+    private readonly LinkWatcher _watcher;
+
+    public GroupWatchForm(LinkWatcher watcher) => _watcher = watcher;
 
     public override async Task OnMessage(MessageResult e)
     {
@@ -23,14 +25,14 @@ public class GroupWatchForm : GroupForm
         if (FormGuards.IsButtonOrCommand(e))
             return;
 
-        await _services.Watcher.ScanAsync(e.Message);
+        await _watcher.ScanAsync(e.Message);
     }
 
     public override async Task OnMessageEdit(MessageResult e)
     {
         // Also evaluate links added afterwards (deduplicated via PendingRequestStore). An edit is
         // never a button press and MessageResult.Command is empty for edits, so nothing is filtered here.
-        await _services.Watcher.ScanAsync(e.Message);
+        await _watcher.ScanAsync(e.Message);
     }
 
     public override async Task Action(MessageResult message)
@@ -39,7 +41,7 @@ public class GroupWatchForm : GroupForm
             return;
 
         // Answer ConfirmAction exactly once – otherwise Telegram reports "query already answered".
-        var reply = await _services.Watcher.HandleCallbackAsync(message.RawData, TelegramChat.ChatIdOf(message));
+        var reply = await _watcher.HandleCallbackAsync(message.RawData, TelegramChat.ChatIdOf(message));
         if (!reply.Handled)
             return;
 

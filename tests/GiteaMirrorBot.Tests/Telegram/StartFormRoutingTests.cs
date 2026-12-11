@@ -34,7 +34,7 @@ public class StartFormRoutingTests
     {
         using var harness = new BotContainer(allowed: [ReleasedChat], denied: []);
 
-        await new StartForm().Load(LinkMessage(ReleasedChat));
+        await harness.Create<StartForm>().Load(LinkMessage(ReleasedChat));
 
         // The chat is in Telegram:AllowedChatIds, so the access decision has to be made – the
         // approval question would mean the allowlist was never read.
@@ -46,7 +46,7 @@ public class StartFormRoutingTests
     {
         using var harness = new BotContainer(allowed: [], denied: [DeclinedChat]);
 
-        await new StartForm().Load(LinkMessage(DeclinedChat));
+        await harness.Create<StartForm>().Load(LinkMessage(DeclinedChat));
 
         Assert.Equal(0, harness.Approvals.Count);
     }
@@ -56,7 +56,7 @@ public class StartFormRoutingTests
     {
         using var harness = new BotContainer(allowed: [], denied: []);
 
-        await new StartForm().Load(LinkMessage(UnknownChat));
+        await harness.Create<StartForm>().Load(LinkMessage(UnknownChat));
 
         Assert.Equal(1, harness.Approvals.Count);
         Assert.Equal(UnknownChat, harness.Approvals.Open().Single().ChatId);
@@ -78,7 +78,7 @@ public class StartFormRoutingTests
             }
         });
 
-        await new StartForm().Load(callback);
+        await harness.Create<StartForm>().Load(callback);
 
         Assert.Equal(0, harness.Approvals.Count);
     }

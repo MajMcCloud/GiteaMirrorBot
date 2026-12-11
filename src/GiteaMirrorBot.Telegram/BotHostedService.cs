@@ -26,6 +26,7 @@ public sealed class BotHostedService : IHostedService
     private readonly ChatRegistry _registry;
     private readonly ChatAccessPolicy _policy;
     private readonly ChatApprovalService _approval;
+    private readonly IServiceProvider _services;
     private BotBase? _bot;
 
     public BotHostedService(
@@ -35,6 +36,7 @@ public sealed class BotHostedService : IHostedService
         ChatRegistry registry,
         ChatAccessPolicy policy,
         ChatApprovalService approval,
+        IServiceProvider services,
         ILogger<BotHostedService> log)
     {
         _settings = settings.Value;
@@ -43,6 +45,7 @@ public sealed class BotHostedService : IHostedService
         _registry = registry;
         _policy = policy;
         _approval = approval;
+        _services = services;
         _log = log;
     }
 
@@ -54,7 +57,7 @@ public sealed class BotHostedService : IHostedService
             .Create()
             .WithAPIKey(_settings.Telegram.ApiKey)
             .DefaultMessageLoop()
-            .WithStartForm<StartForm>()
+            .WithServiceProvider<StartForm>(_services)
             .NoProxy(throwPendingUpdates: true)
             .CustomCommands(a =>
             {

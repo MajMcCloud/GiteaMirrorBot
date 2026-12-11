@@ -11,6 +11,7 @@ using GiteaMirrorBot.Telegram.Notifications;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using TelegramBotBase.Factories;
 using Xunit;
 
 namespace GiteaMirrorBot.Tests;
@@ -136,8 +137,30 @@ public class ServiceRegistrationTests
         Assert.NotNull(provider.GetRequiredService<GiteaCatalogService>());
         Assert.NotNull(provider.GetRequiredService<BackupService>());
         Assert.NotNull(provider.GetRequiredService<NotificationRouter>());
-        Assert.NotNull(provider.GetRequiredService<BotServices>());
-        Assert.Same(settings, provider.GetRequiredService<BotServices>().Settings);
+        Assert.Same(settings, provider.GetRequiredService<AppSettings>());
+    }
+
+    /// <summary>
+    /// TelegramBotBase creates the forms through the container only when a chat writes for the first
+    /// time – a missing registration would otherwise surface at runtime, not at startup.
+    /// </summary>
+    [Theory]
+    [InlineData(typeof(StartForm))]
+    [InlineData(typeof(AdminForm))]
+    [InlineData(typeof(GroupWatchForm))]
+    [InlineData(typeof(PrivateWatchForm))]
+    [InlineData(typeof(HelpForm))]
+    public void Every_Form_Can_Be_Created_From_The_Container(Type formType)
+    {
+        using var dir = new TempDirectory();
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddGiteaMirrorBotServices(SettingsReader.Read(Config()), dir.Path);
+
+        using var provider = services.BuildServiceProvider();
+        var factory = new ServiceProviderFormFactory(typeof(StartForm), provider);
+
+        Assert.IsType(formType, factory.CreateForm(formType));
     }
 
     [Fact]
@@ -402,7 +425,7 @@ public class SetupConfigurationTests
     }
 
     [Fact]
-    public void The_New_Services_Can_Be_Resolved_And_Are_Wired_Into_BotServices()
+    public void The_Chat_Services_Can_Be_Resolved_And_Are_Shared()
     {
         using var dir = new TempDirectory();
         var services = new ServiceCollection();
@@ -418,16 +441,15 @@ public class SetupConfigurationTests
         using var provider = services.BuildServiceProvider();
 
         var registry = provider.GetRequiredService<ChatRegistry>();
-        var policy = provider.GetRequiredService<ChatAccessPolicy>();
-        var botServices = provider.GetRequiredService<BotServices>();
+
+        // Every form gets its own DI scope; the chat state must still be one instance for the whole bot.
+        using var scope = provider.CreateScope();
 
         Assert.Equal(dir.File("appsettings.local.json"), registry.Path);
-        Assert.Same(registry, botServices.Registry);
-        Assert.Same(policy, botServices.Policy);
-        Assert.NotNull(provider.GetRequiredService<ChatApprovalStore>());
-        Assert.NotNull(provider.GetRequiredService<ChatApprovalService>());
-        Assert.NotNull(provider.GetRequiredService<LinkWatcher>());
-        Assert.Same(provider.GetRequiredService<ChatApprovalService>(), botServices.Approval);
-        Assert.Same(provider.GetRequiredService<LinkWatcher>(), botServices.Watcher);
+        Assert.Same(registry, scope.ServiceProvider.GetRequiredService<ChatRegistry>());
+        Assert.Same(provider.GetRequiredService<ChatAccessPolicy>(), scope.ServiceProvider.GetRequiredService<ChatAccessPolicy>());
+        Assert.Same(provider.GetRequiredService<ChatApprovalStore>(), scope.ServiceProvider.GetRequiredService<ChatApprovalStore>());
+        Assert.Same(provider.GetRequiredService<ChatApprovalService>(), scope.ServiceProvider.GetRequiredService<ChatApprovalService>());
+        Assert.Same(provider.GetRequiredService<LinkWatcher>(), scope.ServiceProvider.GetRequiredService<LinkWatcher>());
     }
 }

@@ -16,7 +16,7 @@ internal static class ApprovalCallbacks
                || raw.StartsWith(ChatApprovalService.DenyPrefix, StringComparison.Ordinal));
 
     /// <summary>True when <paramref name="message"/> was an approval button press.</summary>
-    public static async Task<bool> TryHandleAsync(MessageResult message)
+    public static async Task<bool> TryHandleAsync(MessageResult message, ChatApprovalService approval)
     {
         var raw = message.RawData;
         if (!IsApprovalCallback(raw))
@@ -25,7 +25,7 @@ internal static class ApprovalCallbacks
         message.Handled = true;
 
         var approved = raw!.StartsWith(ChatApprovalService.ApprovePrefix, StringComparison.Ordinal);
-        var result = await BotServices.Current.Approval.HandleCallbackAsync(raw, TelegramChat.ChatIdOf(message));
+        var result = await approval.HandleCallbackAsync(raw, TelegramChat.ChatIdOf(message));
 
         var toast = result switch
         {

@@ -1,3 +1,4 @@
+using GiteaMirrorBot.Telegram.Mirroring;
 using TelegramBotBase.Base;
 using TelegramBotBase.Form;
 
@@ -9,7 +10,9 @@ namespace GiteaMirrorBot.Telegram.Forms;
 /// </summary>
 public class PrivateWatchForm : FormBase
 {
-    private readonly BotServices _services = BotServices.Current;
+    private readonly LinkWatcher _watcher;
+
+    public PrivateWatchForm(LinkWatcher watcher) => _watcher = watcher;
 
     public override async Task Load(MessageResult message)
     {
@@ -18,7 +21,7 @@ public class PrivateWatchForm : FormBase
         if (FormGuards.IsButtonOrCommand(message))
             return;
 
-        await _services.Watcher.ScanAsync(message.Message);
+        await _watcher.ScanAsync(message.Message);
     }
 
     public override async Task Action(MessageResult message)
@@ -26,7 +29,7 @@ public class PrivateWatchForm : FormBase
         if (message.Handled)
             return;
 
-        var reply = await _services.Watcher.HandleCallbackAsync(message.RawData, TelegramChat.ChatIdOf(message));
+        var reply = await _watcher.HandleCallbackAsync(message.RawData, TelegramChat.ChatIdOf(message));
         if (!reply.Handled)
             return;
 

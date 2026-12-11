@@ -615,7 +615,7 @@ the key is intentionally not stored in the repository.
 dotnet test
 ```
 
-178 tests cover link detection (repository vs. organization, path stubs, reserved owners,
+187 tests cover link detection (repository vs. organization, path stubs, reserved owners,
 foreign domains, duplicates, links in Telegram messages via `MessageLinks`), the chat guard (`ChatGuard`), the access decision
 (`ChatAccessPolicy`), the chat allowlist and its settings file (`ChatRegistry`), the routing entry
 point (`StartFormRoutingTests` – released, declined and unknown chats) and the shared form guard
@@ -625,7 +625,8 @@ decide"), the configuration writer (`ConfigWriter`, including the guard for
 `appsettings.json`), the environment handling (`SettingsReader.ReadEnv` – a blank variable never overrides a value
 from the settings file), the mirror-job payloads, id resolution from the sync response
 (`GiteaSyncResponse`), the catalog fallback (`GiteaCatalogService`), the status message
-(`BackupProgress`) and every configuration key the assistant added.
+(`BackupProgress`), the chat discovery of the assistant (`ChatDiscovery`), that every form can be
+created from the DI container and every configuration key the assistant added.
 
 Offline smoke test without Telegram/Gitea:
 
@@ -684,8 +685,7 @@ src/
 │  ├─ Mirroring/PendingRequestStore.cs  open backup questions (short callback ids)
 │  └─ Common/ValidationResult.cs        valid / invalid / unreachable for both validators
 ├─ GiteaMirrorBot.Telegram/             everything built on TelegramBotBase
-│  ├─ BotHostedService.cs               bot lifecycle (start/stop) + commands incl. admin commands
-│  ├─ BotServices.cs                    composition root for the forms
+│  ├─ BotHostedService.cs               bot lifecycle (start/stop) + commands; forms are created through DI
 │  ├─ TopicSender.cs                    always sends into the right forum topic (+ edit for status)
 │  ├─ TelegramChat.cs                   chat and topic id of incoming messages and callbacks
 │  ├─ Html.cs                           HTML escaping for Telegram messages

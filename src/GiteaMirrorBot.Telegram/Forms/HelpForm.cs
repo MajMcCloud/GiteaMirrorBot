@@ -8,9 +8,9 @@ namespace GiteaMirrorBot.Telegram.Forms;
 /// <summary>Short usage description for private chats – sent once when the form opens.</summary>
 public class HelpForm : FormBase
 {
-    public HelpForm()
+    public HelpForm(AppSettings settings)
     {
-        Opened += async (_, _) => await Device.Send(BuildText(BotServices.Current.Settings), parseMode: ParseMode.Html);
+        Opened += async (_, _) => await Device.Send(BuildText(settings), parseMode: ParseMode.Html);
     }
 
     /// <summary>

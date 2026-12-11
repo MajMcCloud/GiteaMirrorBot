@@ -1,3 +1,5 @@
+using GiteaMirrorBot.Telegram.Chats;
+using GiteaMirrorBot.Telegram.Mirroring;
 using TelegramBotBase.Base;
 using TelegramBotBase.Form;
 
@@ -9,14 +11,21 @@ namespace GiteaMirrorBot.Telegram.Forms;
 /// </summary>
 public class AdminForm : FormBase
 {
-    private readonly BotServices _services = BotServices.Current;
+    private readonly LinkWatcher _watcher;
+    private readonly ChatApprovalService _approval;
+
+    public AdminForm(LinkWatcher watcher, ChatApprovalService approval)
+    {
+        _watcher = watcher;
+        _approval = approval;
+    }
 
     public override async Task Load(MessageResult message)
     {
         if (FormGuards.IsButtonOrCommand(message))
             return;
 
-        await _services.Watcher.ScanAsync(message.Message);
+        await _watcher.ScanAsync(message.Message);
     }
 
     public override async Task Action(MessageResult message)
@@ -25,10 +34,10 @@ public class AdminForm : FormBase
             return;
 
         // The approve/deny buttons win over the backup buttons.
-        if (await ApprovalCallbacks.TryHandleAsync(message))
+        if (await ApprovalCallbacks.TryHandleAsync(message, _approval))
             return;
 
-        var reply = await _services.Watcher.HandleCallbackAsync(message.RawData, TelegramChat.ChatIdOf(message));
+        var reply = await _watcher.HandleCallbackAsync(message.RawData, TelegramChat.ChatIdOf(message));
         if (!reply.Handled)
             return;
 
