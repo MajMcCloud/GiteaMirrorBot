@@ -77,7 +77,7 @@ public static class SelfTest
         }
 
         Console.WriteLine();
-        Console.WriteLine("Formatting a Gitea message:");
+        Console.WriteLine("Formatting a Gitea Mirror notification:");
         var sample = new GiteaNotification
         {
             Title = "Sync completed",

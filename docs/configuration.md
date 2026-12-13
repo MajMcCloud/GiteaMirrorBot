@@ -45,7 +45,7 @@ explicitly:
 | 3 — Chats | the bot listens while you write to it from **every** chat it should know; a live table shows each chat |
 | 4 — Target chat | the chat the bot posts into. Easiest: post the shown **4-digit code** into the target group or topic – the bot then knows chat **and** topic. A code posted late still counts |
 | 5 — Admin chats | private chats that may approve or decline new chats |
-| 6 — Gitea | base URL and API key, checked live against the mirror API |
+| 6 — Gitea Mirror | URL and API key of [Gitea Mirror](https://github.com/RayLabsHQ/gitea-mirror), checked live against its API |
 | 7 — New chats | ask the admins, or stay completely silent towards unknown chats (stealth mode) |
 | 8 — Summary | everything is listed; nothing is written until you confirm |
 | 9 — Welcome message | optional short "«instance» is ready" note into every released chat |
@@ -76,9 +76,9 @@ The bot reads the same settings from three places. Use the column that matches h
 | Setting in the file | Environment variable | In `.env` (Compose) | Required | Meaning |
 |---|---|---|---|---|
 | `Telegram:ApiKey` | `API_KEY` | `API_KEY` | **yes**, secret | bot token from @BotFather |
-| `Telegram:GroupId` | `Telegram__GroupId` | `TELEGRAM_GROUP_ID` | **yes** | target chat (groups are negative, usually `-100…`); questions and Gitea notifications go here |
-| `Gitea:BaseUrl` | `GITEA_BASE_URL` | `GITEA_BASE_URL` | **yes** | Gitea instance with the gitea-mirror-api plugin |
-| `Gitea:ApiKey` | `GITEA_API_KEY` | `GITEA_API_KEY` | **yes**, secret | sent as the `x-api-key` header (`GITEA_TOKEN` is still accepted) |
+| `Telegram:GroupId` | `Telegram__GroupId` | `TELEGRAM_GROUP_ID` | **yes** | target chat (groups are negative, usually `-100…`); questions and Gitea Mirror notifications go here |
+| `Gitea:BaseUrl` | `GITEA_BASE_URL` | `GITEA_BASE_URL` | **yes** | URL of [Gitea Mirror](https://github.com/RayLabsHQ/gitea-mirror) – not of Gitea itself |
+| `Gitea:ApiKey` | `GITEA_API_KEY` | `GITEA_API_KEY` | **yes**, secret | [API key created in Gitea Mirror](https://gitea-mirror.raylabs.io/docs/api/), sent as the `x-api-key` header (`GITEA_TOKEN` is still accepted) |
 | `Telegram:TopicId` | `Telegram__TopicId` | `TELEGRAM_TOPIC_ID` | no | forum topic in the target chat, `0` = General topic |
 | `Instance:Name` | `INSTANCE_NAME` | `INSTANCE_NAME` | no | label in the bot's messages, default `GiteaMirrorBot` |
 | `Telegram:AdminChatIds` | `Telegram__AdminChatIds` | `TELEGRAM_ADMIN_CHAT_IDS` | for approval | private chats that may approve new chats (comma separated) |
@@ -91,6 +91,9 @@ The bot reads the same settings from three places. Use the column that matches h
 
 An **empty** environment variable counts as *not set*. Docker Compose passes `${API_KEY:-}` as an
 empty string, and that never hides a value stored in the settings file.
+
+The `Gitea:` / `GITEA_` settings keep their names for compatibility, but they always describe
+**Gitea Mirror** – the bot never talks to Gitea directly.
 
 ---
 
@@ -111,7 +114,7 @@ and fill it in. The assistant writes the same file.
 	"DeniedChatIds": [],
 	"ApprovalEnabled": true
   },
-  "Gitea": { "BaseUrl": "https://gitea.example.com", "ApiKey": "…" },
+  "Gitea": { "BaseUrl": "https://gitea-mirror.example.com", "ApiKey": "gm_…" },
   "Http": { "Urls": "http://0.0.0.0:5080" }
 }
 ```
@@ -130,7 +133,7 @@ The bot never writes `appsettings.json`.
 | all other settings | `appsettings.local.json` → environment variable → `appsettings.json` |
 | `AdminChatIds`, `AllowedChatIds`, `DeniedChatIds` | values from all places are combined |
 
-So if you run the assistant, leave the token, Gitea URL and Gitea key **empty** in `.env` (or
+So if you run the assistant, leave the token and the Gitea Mirror URL and key **empty** in `.env` (or
 skip `.env` entirely) – otherwise the `.env` value replaces what the assistant saved.
 
 ---
@@ -143,7 +146,7 @@ The bot refuses to start (or opens the assistant) when:
 - `Telegram:GroupId` is `0` or missing,
 - `Http:Urls` is explicitly blank,
 - `Telegram:ApprovalEnabled` is `true` but no `Telegram:AdminChatIds` are set (nobody could answer),
-- the token or the Gitea key is still the placeholder from `appsettings.example.json`
+- the token or the Gitea Mirror key is still the placeholder from `appsettings.example.json`
   (`123456:AAA...`, `0123456789abcdef`).
 
 The message lists every missing key together with its environment variable, and the start ends

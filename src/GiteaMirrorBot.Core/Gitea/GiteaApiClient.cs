@@ -95,7 +95,7 @@ public sealed class GiteaApiClient
             if (!response.IsSuccessStatusCode)
             {
                 _log.LogWarning("Catalog unavailable: HTTP {Status}: {Body}", status, Truncate(raw));
-                return new CatalogResult(false, status, $"Gitea replied with HTTP {status}.", null);
+                return new CatalogResult(false, status, $"Gitea Mirror replied with HTTP {status}.", null);
             }
 
             var payload = JsonSerializer.Deserialize<GitHubRepositoriesResponse>(raw, JsonOptions);
@@ -115,7 +115,7 @@ public sealed class GiteaApiClient
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
         {
             _log.LogError(ex, "Catalog unavailable.");
-            return new CatalogResult(false, 0, $"Gitea is unreachable ({ex.Message}).", null);
+            return new CatalogResult(false, 0, $"Gitea Mirror is unreachable ({ex.Message}).", null);
         }
     }
 
@@ -176,7 +176,7 @@ public sealed class GiteaApiClient
         };
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
 
-        _log.LogInformation("Gitea call: {Target} -> {Path} {Body}", target, path, Truncate(body));
+        _log.LogInformation("Gitea Mirror call: {Target} -> {Path} {Body}", target, path, Truncate(body));
 
         try
         {
@@ -188,28 +188,28 @@ public sealed class GiteaApiClient
             {
                 HttpStatusCode.OK or HttpStatusCode.Created or HttpStatusCode.Accepted or HttpStatusCode.NoContent
                     => $"Queued (HTTP {status}).",
-                HttpStatusCode.Conflict => "Target already exists in Gitea (HTTP 409).",
+                HttpStatusCode.Conflict => "Target already exists in Gitea Mirror (HTTP 409).",
                 HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden => $"Access denied (HTTP {status}).",
-                _ => $"Gitea replied with HTTP {status}."
+                _ => $"Gitea Mirror replied with HTTP {status}."
             };
 
-            // On errors Gitea returns a JSON message (e.g. "user account is not an organization"
+            // On errors Gitea Mirror returns a JSON message (e.g. "user account is not an organization"
             // with 404 on POST /api/sync/organization) – pass it straight through to the user.
             var detail = ExtractErrorDetail(raw);
             if (!response.IsSuccessStatusCode && detail is not null)
-                human += $" Gitea: \"{detail}\"";
+                human += $" Gitea Mirror: \"{detail}\"";
 
             if (response.IsSuccessStatusCode)
-                _log.LogInformation("Gitea call succeeded: {Target} -> {Status}", target, status);
+                _log.LogInformation("Gitea Mirror call succeeded: {Target} -> {Status}", target, status);
             else
-                _log.LogWarning("Gitea call failed: {Target} -> HTTP {Status}: {Body}", target, status, Truncate(raw));
+                _log.LogWarning("Gitea Mirror call failed: {Target} -> HTTP {Status}: {Body}", target, status, Truncate(raw));
 
             return new GiteaResult(response.IsSuccessStatusCode, status, human, raw);
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
         {
-            _log.LogError(ex, "Gitea call not possible: {Target}", target);
-            return new GiteaResult(false, 0, $"Gitea is unreachable ({ex.Message}).");
+            _log.LogError(ex, "Gitea Mirror call not possible: {Target}", target);
+            return new GiteaResult(false, 0, $"Gitea Mirror is unreachable ({ex.Message}).");
         }
     }
 

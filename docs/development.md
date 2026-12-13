@@ -35,9 +35,9 @@ dotnet test
 
 The xUnit tests in `tests/GiteaMirrorBot.Tests` are grouped into `Core/`, `Telegram/` and `Host/`.
 They cover link detection, chat access and approval, the settings reader and writer, the Gitea
-payloads and responses, the status message, the setup assistant's chat discovery, the startup
+Mirror payloads and responses, the status message, the setup assistant's chat discovery, the startup
 decision and that every Telegram form can be created from the DI container. Nothing in them talks
-to Telegram or Gitea.
+to Telegram or Gitea Mirror.
 
 The CI workflow [`build-dotnet.yml`](../.github/workflows/build-dotnet.yml) builds and tests every
 push and pull request to `main`.
@@ -50,7 +50,7 @@ Two request files can be sent straight from Visual Studio (right-click → "Send
 
 | File | Target |
 |---|---|
-| `src/GiteaMirrorBot/gitea-mirror-api.http` | the Gitea Mirror API itself – catalog, sync and mirror jobs |
+| `src/GiteaMirrorBot/gitea-mirror-api.http` | the [Gitea Mirror API](https://gitea-mirror.raylabs.io/docs/api/) – catalog, sync and mirror jobs |
 | `src/GiteaMirrorBot/giteamirrorbot-api.http` | the bot's own endpoints (`/`, `/health`, `/api/gitea/webhook`) |
 
 Paste your real API key into the variables at the top; it is deliberately not stored in the
@@ -89,7 +89,7 @@ src/
 ├─ GiteaMirrorBot.Core/                 domain logic without Telegram/console/web dependencies
 │  ├─ Configuration/                    AppSettings (+ validation), SettingsReader, ConfigWriter
 │  ├─ GitHub/                           GitHubLinkAnalyzer, GitHubLink
-│  ├─ Gitea/                            GiteaApiClient, catalog fallback, request/response DTOs,
+│  ├─ Gitea/                            Gitea Mirror client, catalog fallback, request/response DTOs,
 │  │                                    key validator, GiteaNotification (webhook payload)
 │  ├─ Chats/                            ChatGuard, ChatAccessPolicy, ChatRegistry, ChatApprovalStore
 │  ├─ Mirroring/PendingRequestStore.cs  open backup questions (short callback ids)
@@ -101,7 +101,7 @@ src/
 │  ├─ Forms/                            StartForm (routing), group/private/admin watchers, HelpForm
 │  ├─ Mirroring/                        LinkWatcher, MessageLinks, BackupService, BackupProgress
 │  ├─ Chats/ChatApprovalService.cs      approval questions to the admins, first click wins
-│  ├─ Notifications/NotificationRouter.cs  Gitea notification → target chat/topic
+│  ├─ Notifications/NotificationRouter.cs  Gitea Mirror notification → target chat/topic
 │  └─ Discovery/                        temporary bot that records chats for the assistant
 └─ GiteaMirrorBot/                      host (the executable)
    ├─ Program.cs                        startup, token check, console banner

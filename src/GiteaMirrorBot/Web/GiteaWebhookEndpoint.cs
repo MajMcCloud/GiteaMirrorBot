@@ -25,7 +25,7 @@ public static class GiteaWebhookEndpoint
             var log = loggerFactory.CreateLogger("GiteaWebhook");
 
             log.LogInformation(
-                "Gitea notification received: title={Title}, type={Type}, time={Timestamp}",
+                "Gitea Mirror notification received: title={Title}, type={Type}, time={Timestamp}",
                 payload.Title, payload.Type, payload.Timestamp);
 
             try
@@ -35,7 +35,7 @@ public static class GiteaWebhookEndpoint
             }
             catch (Exception ex)
             {
-                log.LogError(ex, "Could not forward the Gitea notification.");
+                log.LogError(ex, "Could not forward the Gitea Mirror notification.");
                 return Results.Problem(ex.Message, statusCode: StatusCodes.Status502BadGateway);
             }
         })

@@ -105,11 +105,11 @@ public sealed class LinkWatcher
         });
 
         var text =
-            $"<b>Back up this {link.TypeLabel} through Gitea?</b>" + Environment.NewLine +
+            $"<b>Back up this {link.TypeLabel} through Gitea Mirror?</b>" + Environment.NewLine +
             Environment.NewLine +
             $"Detected: <a href=\"{link.CanonicalUrl}\">{Html.Escape(link.DisplayName)}</a>" + Environment.NewLine +
             $"Type: {link.TypeLabel}" + Environment.NewLine +
-            $"Gitea: <code>{EndpointFor(link)}</code>" + Environment.NewLine +
+            $"Gitea Mirror: <code>{EndpointFor(link)}</code>" + Environment.NewLine +
             $"then: <code>{MirrorEndpointFor(link)}</code>" + Environment.NewLine +
             Environment.NewLine +
             "Should the backup be queued?";

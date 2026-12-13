@@ -46,7 +46,7 @@ public sealed class GiteaCatalogService
     {
         var catalog = await GetCatalogAsync(ct);
         if (catalog is null)
-            return MirrorPlan.Unresolved("Gitea's repository catalog could not be fetched.");
+            return MirrorPlan.Unresolved("The repository catalog of Gitea Mirror could not be fetched.");
 
         return link.Kind == LinkKind.Repository
             ? PlanForRepository(link, catalog)
@@ -68,7 +68,7 @@ public sealed class GiteaCatalogService
         var entry = FindRepository(link, catalog.Repositories);
 
         if (entry is null)
-            return MirrorPlan.Unresolved($"{link.DisplayName} is not part of the Gitea catalog.");
+            return MirrorPlan.Unresolved($"{link.DisplayName} is not part of the Gitea Mirror catalog.");
 
         if (string.IsNullOrWhiteSpace(entry.Id))
             return MirrorPlan.Unresolved($"{link.DisplayName} has no id in the catalog.");
@@ -87,7 +87,7 @@ public sealed class GiteaCatalogService
         if (orgIds.Count == 0)
         {
             return owned.Count == 0
-                ? MirrorPlan.Unresolved($"Organization {link.Owner} has no repositories in the Gitea catalog.")
+                ? MirrorPlan.Unresolved($"Organization {link.Owner} has no repositories in the Gitea Mirror catalog.")
                 : MirrorPlan.Unresolved(
                     $"{owned.Count} repository(ies) of {link.Owner} in the catalog, but no organization id set.");
         }

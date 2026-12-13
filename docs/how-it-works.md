@@ -5,7 +5,7 @@
 - [Backing up a link](#backing-up-a-link)
 - [Which chats may use the bot](#which-chats-may-use-the-bot)
 - [New chats: approval or stealth mode](#new-chats-approval-or-stealth-mode)
-- [What the bot sends to Gitea](#what-the-bot-sends-to-gitea)
+- [What the bot sends to Gitea Mirror](#what-the-bot-sends-to-gitea-mirror)
 - [The "In progress" message](#the-in-progress-message)
 - [HTTP endpoints](#http-endpoints)
 - [Limitations](#limitations)
@@ -20,7 +20,8 @@
 2. The bot answers **in the same topic** with the detected target and two buttons:
    **Backup repository** / **Backup organization** and **Cancel**.
 3. **Cancel** deletes the question, nothing else happens.
-4. **Backup** creates the record in Gitea, starts the mirror job right away, deletes the question
+4. **Backup** adds the target to Gitea Mirror, starts the mirror job right away (Gitea Mirror then
+   mirrors it into your Gitea), deletes the question
    and reports the result in the same topic.
 
 While a question for a link is open, posting the same link again in that chat asks nothing new.
@@ -35,8 +36,8 @@ The bot never reacts to its own messages.
 ![Backup an organization](assets/screen-02-save-orga.png)
 
 Possible results: `✅ Backed up`, `⚠️ Created, mirror job pending`,
-`✅ Already in Gitea – mirrored`, `ℹ️ Already in Gitea, mirror job pending` or `⚠️ Backup failed`.
-Error texts from Gitea (e.g. "organization not found" when a user account was posted) are
+`✅ Already in Gitea Mirror – mirrored`, `ℹ️ Already in Gitea Mirror, mirror job pending` or `⚠️ Backup failed`.
+Error texts from Gitea Mirror (e.g. "organization not found" when a user account was posted) are
 included in the answer.
 
 ---
@@ -83,9 +84,11 @@ An unknown chat writes to the bot (any message, not only `/start`):
 
 ---
 
-## What the bot sends to Gitea
+## What the bot sends to Gitea Mirror
 
-Every request carries the API key in the `x-api-key` header.
+The bot uses the [Gitea Mirror API](https://gitea-mirror.raylabs.io/docs/api/); it never talks to
+Gitea directly. `{Gitea:BaseUrl}` below is the URL of Gitea Mirror. Every request carries the API
+key in the `x-api-key` header.
 
 ### 1. Create the record
 
@@ -101,7 +104,7 @@ Every request carries the API key in the `x-api-key` header.
 | Repository | `POST {Gitea:BaseUrl}/api/job/mirror-repo` | `{ "repositoryIds": ["9b2f..."] }` |
 | Organization | `POST {Gitea:BaseUrl}/api/job/mirror-org` | `{ "organizationIds": ["7c1a..."] }` |
 
-The ID comes straight from the answer of step 1. Gitea returns it on `200` and on
+The ID comes straight from the answer of step 1. Gitea Mirror returns it on `200` and on
 `409 Conflict`, so a target that already exists is simply mirrored again.
 
 **Fallback:** if the answer contains no ID, the bot looks it up in the catalog
@@ -155,18 +158,22 @@ The bot listens on port `5080`.
 
 | Endpoint | Purpose |
 |---|---|
-| `POST /api/gitea/webhook` | Gitea notification → message into the target chat and topic |
+| `POST /api/gitea/webhook` | Gitea Mirror notification → message into the target chat and topic |
 | `GET /` | status page in the browser; JSON with `Accept: application/json` |
 | `GET /health` | health check, `{"ok":true,"time":"…"}` |
+
+Gitea Mirror sends these through its **Webhook** notification provider (**Configuration →
+Notifications**, URL `http://<bot-host>:5080/api/gitea/webhook`); see the
+[Gitea Mirror notification docs](https://gitea-mirror.raylabs.io/docs/notifications/).
 
 Webhook body:
 
 ```json
 {
-  "title": "Sync completed",
-  "message": "Repository owner/repo was mirrored.",
-  "type": "repository",
-  "timestamp": "2024-05-01T12:34:56Z"
+  "title": "Mirror Failed: acme/website",
+  "message": "Repository acme/website failed to mirror",
+  "type": "sync_error",
+  "timestamp": "2026-08-03T14:22:31.004Z"
 }
 ```
 
@@ -182,5 +189,5 @@ Answer: `200 { "ok": true }`. The endpoint has **no authentication** – see
 - Open **approval** questions are kept in memory too; after a restart the chat simply asks again.
   Decisions that were already made are stored and survive.
 - Only chat IDs are stored. After a restart `/chats` shows a chat's name again once it writes.
-- Messages are processed one at a time so their order is kept; the Gitea calls run in the
+- Messages are processed one at a time so their order is kept; the Gitea Mirror calls run in the
   background, so the group is never blocked.

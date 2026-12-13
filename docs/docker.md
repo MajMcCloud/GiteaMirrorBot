@@ -73,10 +73,12 @@ docker compose down             # stop
 curl --fail http://localhost:5080/health      # health check
 ```
 
-### Reaching Gitea
+### Reaching Gitea Mirror
 
-`GITEA_BASE_URL` must be reachable **from inside the container**. `localhost` there is the
-container itself, not your server – use the host name or IP of the Gitea server instead.
+`GITEA_BASE_URL` is the URL of [Gitea Mirror](https://github.com/RayLabsHQ/gitea-mirror) and must
+be reachable **from inside the container**. `localhost` there is the
+container itself, not your server – use the host name or IP of the machine running Gitea Mirror.
+If both run in the same Compose project, the service name works as host name.
 
 ---
 
@@ -92,7 +94,7 @@ Telegram__TopicId=0
 INSTANCE_NAME=My repo-archive
 Telegram__AdminChatIds=123456789
 Telegram__ApprovalEnabled=true
-GITEA_BASE_URL=https://gitea.example.com
+GITEA_BASE_URL=https://gitea-mirror.example.com
 GITEA_API_KEY=replace-with-your-gitea-mirror-api-key
 ```
 
@@ -145,8 +147,8 @@ printf '%s' "$GHCR_READ_TOKEN" |
 The webhook endpoint `POST /api/gitea/webhook` has **no authentication** – anyone who can reach
 port 5080 can post messages into your group through the bot.
 
-- The compose file publishes the port on **all** interfaces so a Gitea server elsewhere in your
-  network can reach it. If Gitea runs on the same host, change it to `"127.0.0.1:5080:5080"`.
+- The compose file publishes the port on **all** interfaces so Gitea Mirror elsewhere in your
+  network can deliver its notifications. If Gitea Mirror runs on the same host, change it to `"127.0.0.1:5080:5080"`.
 - Never expose the port to the internet. For remote access use a private network, a firewall rule
   or an access-controlled reverse proxy.
 

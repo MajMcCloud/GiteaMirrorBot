@@ -227,11 +227,11 @@ internal static class Program
             : "off (stealth mode)";
 
         var lines = new Rows(
-            new Markup($"[bold]Gitea webhook endpoint[/] : {Markup.Escape(webhook)}"),
+            new Markup($"[bold]Webhook endpoint[/]       : {Markup.Escape(webhook)}"),
             new Markup($"[bold]Status page[/]            : {Markup.Escape(baseUrl)}/"),
             new Markup($"[bold]Health check[/]           : {Markup.Escape(baseUrl)}/health"),
-            new Markup($"[bold]Gitea base URL[/]         : {Markup.Escape(appSettings.Gitea.BaseUrl)}"),
-            new Markup($"[bold]Gitea API key[/]          : {Markup.Escape(apiKeyState)}"),
+            new Markup($"[bold]Gitea Mirror URL[/]       : {Markup.Escape(appSettings.Gitea.BaseUrl)}"),
+            new Markup($"[bold]Gitea Mirror API key[/]   : {Markup.Escape(apiKeyState)}"),
             new Markup($"[bold]Target chat[/]            : {Markup.Escape(target)}"),
             new Markup($"[bold]New chats[/]              : {Markup.Escape(approval)}"));
 

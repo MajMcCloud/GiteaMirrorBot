@@ -27,10 +27,10 @@ public class HelpForm : FormBase
             "• https://github.com/owner/repo → backs up the repository" + Environment.NewLine +
             "• https://github.com/owner → backs up the organization" + Environment.NewLine +
             Environment.NewLine +
-            "The bot then asks via a button whether the backup should be queued through Gitea." + Environment.NewLine +
+            "The bot then asks via a button whether the backup should be queued through Gitea Mirror." + Environment.NewLine +
             Environment.NewLine +
             $"Group: <code>{settings.Telegram.GroupId}</code>" + Environment.NewLine +
-            $"Gitea: <code>{Html.Escape(settings.Gitea.BaseUrl)}</code>" + Environment.NewLine +
+            $"Gitea Mirror: <code>{Html.Escape(settings.Gitea.BaseUrl)}</code>" + Environment.NewLine +
             Environment.NewLine +
             "Commands: /status – bot status, /chats – released chats, /pending – open questions";
     }
