@@ -107,6 +107,36 @@ public class ServiceRegistrationTests
         Assert.Equal(string.Empty, failure);
     }
 
+    /// <summary>
+    /// A copied appsettings.example.json is complete on paper, but its keys are placeholders. It has
+    /// to count as incomplete, otherwise the assistant never starts and Telegram answers 401.
+    /// </summary>
+    [Fact]
+    public void TryValidate_Treats_An_Unchanged_Copy_Of_The_Example_As_Incomplete()
+    {
+        var example = FindRepositoryFile("src", "GiteaMirrorBot", "appsettings.example.json");
+        var settings = SettingsReader.Read(new ConfigurationBuilder().AddJsonFile(example).Build());
+
+        Assert.Equal(TelegramSettings.ExampleApiKey, settings.Telegram.ApiKey);
+        Assert.Equal(GiteaSettings.ExampleBaseUrl, settings.Gitea.BaseUrl);
+        Assert.Equal(GiteaSettings.ExampleApiKey, settings.Gitea.ApiKey);
+
+        Assert.False(settings.TryValidate(out var failure));
+        Assert.Contains("Telegram:ApiKey", failure);
+        Assert.Contains("Gitea:ApiKey", failure);
+    }
+
+    private static string FindRepositoryFile(params string[] parts)
+    {
+        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
+        {
+            if (File.Exists(Path.Combine(dir.FullName, "GiteaMirrorBot.slnx")))
+                return Path.Combine([dir.FullName, .. parts]);
+        }
+
+        throw new FileNotFoundException("Repository root (GiteaMirrorBot.slnx) not found.");
+    }
+
     [Fact]
     public void TryValidate_Accepts_Default_Http_Urls_And_General_Topic()
     {

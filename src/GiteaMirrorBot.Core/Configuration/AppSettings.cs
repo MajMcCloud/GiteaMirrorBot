@@ -30,7 +30,7 @@ public sealed class AppSettings
     {
         var missing = new List<string>();
 
-        if (string.IsNullOrWhiteSpace(Telegram.ApiKey))
+        if (!TelegramSettings.IsSet(Telegram.ApiKey))
             missing.Add("Telegram:ApiKey (the bot token from @BotFather; environment variable: API_KEY)");
 
         if (Telegram.GroupId == 0)
@@ -39,7 +39,7 @@ public sealed class AppSettings
         if (string.IsNullOrWhiteSpace(Gitea.BaseUrl))
             missing.Add("Gitea:BaseUrl (e.g. https://gitea.example.com; environment variable: GITEA_BASE_URL)");
 
-        if (string.IsNullOrWhiteSpace(Gitea.ApiKey))
+        if (!GiteaSettings.IsSet(Gitea.ApiKey))
             missing.Add("Gitea:ApiKey (API key of the Gitea instance, header \"x-api-key\"; environment variable: GITEA_API_KEY)");
 
         if (string.IsNullOrWhiteSpace(Http.Urls))
@@ -73,6 +73,13 @@ public sealed class InstanceSettings
 
 public sealed class TelegramSettings
 {
+    /// <summary>The token placeholder of appsettings.example.json – a copied template is not configured.</summary>
+    public const string ExampleApiKey = "123456:AAA...";
+
+    /// <summary>True when <paramref name="apiKey"/> holds a real value and not the template placeholder.</summary>
+    public static bool IsSet(string? apiKey)
+        => !string.IsNullOrWhiteSpace(apiKey) && apiKey.Trim() != ExampleApiKey;
+
     /// <summary>Bot token. Must not live in the source.</summary>
     public string ApiKey { get; init; } = string.Empty;
 
@@ -115,6 +122,14 @@ public sealed class TelegramSettings
 
 public sealed class GiteaSettings
 {
+    /// <summary>The placeholders of appsettings.example.json – a copied template is not configured.</summary>
+    public const string ExampleBaseUrl = "https://gitea.example.com";
+    public const string ExampleApiKey = "0123456789abcdef";
+
+    /// <summary>True when <paramref name="apiKey"/> holds a real value and not the template placeholder.</summary>
+    public static bool IsSet(string? apiKey)
+        => !string.IsNullOrWhiteSpace(apiKey) && apiKey.Trim() != ExampleApiKey;
+
     public string BaseUrl { get; init; } = string.Empty;
 
     /// <summary>

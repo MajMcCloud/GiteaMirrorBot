@@ -155,7 +155,7 @@ public sealed class SetupWizard
         WriteRule("2/4  Telegram bot token");
         AnsiConsole.MarkupLine("Create one with [bold]@BotFather[/] ([italic]/newbot[/]) if you have not done so yet.");
 
-        var existing = _existing.Telegram.ApiKey;
+        var existing = TelegramSettings.IsSet(_existing.Telegram.ApiKey) ? _existing.Telegram.ApiKey : null;
         if (!string.IsNullOrWhiteSpace(existing))
             AnsiConsole.MarkupLine($"[dim]A token is already configured ({Mask(existing)}) – press Enter to keep it.[/]");
 
@@ -544,9 +544,12 @@ public sealed class SetupWizard
         WriteRule("4/4  Gitea");
         AnsiConsole.MarkupLine("Base URL of the Gitea instance with the gitea-mirror-api plugin.");
 
-        var baseUrl = AnsiConsole.Ask("Gitea base URL", _existing.Gitea.BaseUrl);
+        var knownUrl = _existing.Gitea.BaseUrl;
+        var baseUrl = string.IsNullOrWhiteSpace(knownUrl) || knownUrl.Trim() == GiteaSettings.ExampleBaseUrl
+            ? AnsiConsole.Ask<string>("Gitea base URL")
+            : AnsiConsole.Ask("Gitea base URL", knownUrl);
 
-        var existingKey = _existing.Gitea.ApiKey;
+        var existingKey = GiteaSettings.IsSet(_existing.Gitea.ApiKey) ? _existing.Gitea.ApiKey : null;
         if (!string.IsNullOrWhiteSpace(existingKey))
             AnsiConsole.MarkupLine($"[dim]An API key is already configured ({Mask(existingKey)}) – press Enter to keep it.[/]");
 

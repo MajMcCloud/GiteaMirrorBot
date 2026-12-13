@@ -30,7 +30,8 @@ are either released by an admin through a button or ignored completely (**stealt
 
 ### 1.2 First-start assistant
 
-Start the bot with an incomplete configuration and it opens an assistant that asks for
+Start the bot with an incomplete configuration – or with a bot token Telegram rejects – and it
+opens an assistant that asks for
 everything, checks it against the real APIs and writes the result to
 `appsettings.local.json` next to the executable:
 
@@ -57,8 +58,13 @@ dotnet run --project src/GiteaMirrorBot
 | Switch | Effect |
 |---|---|
 | `--setup` | always runs the assistant, even with a complete configuration |
-| `--no-setup` | never runs it (use this for services and containers) |
-| no switch | runs only when the configuration is incomplete **and** stdin is a real console |
+| `--no-setup` | never runs it (use this for services and containers); an incomplete configuration or a rejected token ends the start with code `1` |
+| no switch | runs only when the configuration is incomplete **or** Telegram rejects the bot token, **and** stdin is a real console |
+
+Before deciding, every start with a complete configuration checks the bot token once with
+`getMe`. A rejected token leads to the assistant (or, without a console, to a "Bot token
+rejected" message and exit code `1`). If Telegram cannot be reached within 15 seconds, the bot
+starts anyway – polling retries on its own.
 
 Aborting (Ctrl+C or `q`) writes nothing. The assistant needs a console; with redirected input
 it refuses to start so a service can never hang in a prompt. Such a start lists the missing keys
@@ -131,7 +137,8 @@ Required values are `Telegram:ApiKey`, a nonzero `Telegram:GroupId`, `Gitea:Base
 `Telegram:TopicId` is optional (`0` = General topic) and unused when `Telegram:GroupId` is a
 private chat. Enabling `Telegram:ApprovalEnabled`
 without any `Telegram:AdminChatIds` also counts as incomplete, because the question could
-never be answered.
+never be answered. So does an unchanged copy of `appsettings.example.json`: its placeholder keys
+(`123456:AAA...`, `0123456789abcdef`) count as not set.
 
 ---
 
@@ -615,7 +622,7 @@ the key is intentionally not stored in the repository.
 dotnet test
 ```
 
-187 tests cover link detection (repository vs. organization, path stubs, reserved owners,
+199 tests cover link detection (repository vs. organization, path stubs, reserved owners,
 foreign domains, duplicates, links in Telegram messages via `MessageLinks`), the chat guard (`ChatGuard`), the access decision
 (`ChatAccessPolicy`), the chat allowlist and its settings file (`ChatRegistry`), the routing entry
 point (`StartFormRoutingTests` – released, declined and unknown chats) and the shared form guard
@@ -626,7 +633,9 @@ decide"), the configuration writer (`ConfigWriter`, including the guard for
 from the settings file), the mirror-job payloads, id resolution from the sync response
 (`GiteaSyncResponse`), the catalog fallback (`GiteaCatalogService`), the status message
 (`BackupProgress`), the chat discovery of the assistant (`ChatDiscovery`), that every form can be
-created from the DI container and every configuration key the assistant added.
+created from the DI container, the startup decision (`StartupDecision` – assistant, failure or
+start, including a rejected token and the example placeholders) and every configuration key the
+assistant added.
 
 Offline smoke test without Telegram/Gitea:
 
@@ -712,6 +721,7 @@ src/
    ├─ SelfTest.cs                       offline smoke test of link detection
    ├─ Setup/SetupWizard.cs              first-start assistant (Spectre.Console)
    ├─ Setup/SecretPrompt.cs             masked console input for tokens and keys
+   ├─ Setup/StartupDecision.cs          start, run the assistant or fail (incomplete config / rejected token)
    ├─ Web/GiteaWebhookEndpoint.cs       minimal API endpoints
    ├─ Web/StatusPage.cs                 GET / – "the bot is running" (HTML/JSON)
    ├─ gitea-mirror-api.http             manual test harness for the Gitea Mirror API

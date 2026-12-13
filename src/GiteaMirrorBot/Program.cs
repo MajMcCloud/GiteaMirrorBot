@@ -11,6 +11,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Spectre.Console;
+using ValidationResult = GiteaMirrorBot.Core.Common.ValidationResult;
 
 namespace GiteaMirrorBot;
 
@@ -28,16 +29,38 @@ internal static class Program
 
         var appSettings = SettingsReader.Read(builder.Configuration);
 
-        if (ShouldRunSetup(args, appSettings))
-        {
-            var configured = await RunSetupAssistantAsync(builder, appSettings);
-            if (configured is null)
-                return 1;
+        var forcedSetup = args.Contains("--setup", StringComparer.OrdinalIgnoreCase);
+        var complete = appSettings.TryValidate(out var failure);
 
-            appSettings = configured;
+        // The assistant checks the token itself, so a forced run skips the extra round trip.
+        var tokenRejection = complete && !forcedSetup
+            ? await CheckTelegramTokenAsync(appSettings.Telegram.ApiKey)
+            : null;
+
+        switch (StartupDecision.Decide(args, complete, tokenRejection is not null, !Console.IsInputRedirected))
+        {
+            case StartupAction.RunSetup:
+                if (tokenRejection is not null)
+                    AnsiConsole.MarkupLine(
+                        $"[yellow]The configured bot token was rejected:[/] {Markup.Escape(tokenRejection)}");
+
+                var configured = await RunSetupAssistantAsync(builder, appSettings);
+                if (configured is null)
+                    return 1;
+
+                appSettings = configured;
+                break;
+
+            case StartupAction.Fail:
+                WriteConfigurationFailure(
+                    tokenRejection is null ? failure : $"Telegram:ApiKey was rejected: {tokenRejection}",
+                    appSettings,
+                    builder.Environment.ContentRootPath,
+                    tokenRejection is null ? "Configuration incomplete" : "Bot token rejected");
+                return 1;
         }
 
-        if (!appSettings.TryValidate(out var failure))
+        if (!appSettings.TryValidate(out failure))
         {
             WriteConfigurationFailure(failure, appSettings, builder.Environment.ContentRootPath);
             return 1;
@@ -80,18 +103,35 @@ internal static class Program
 
     // ---------------------------------------------------------------- First start (SA-09)
     /// <summary>
-    /// <c>--setup</c> always runs the assistant, <c>--no-setup</c> never. Without a switch it starts
-    /// on its own as soon as the configuration is incomplete and somebody is sitting at a console.
+    /// Asks Telegram (<c>getMe</c>) whether the configured token works. Returns why it was rejected,
+    /// or null when it is fine. An unreachable Telegram is no reason to stop: polling retries anyway.
     /// </summary>
-    private static bool ShouldRunSetup(IReadOnlyList<string> args, AppSettings appSettings)
+    private static async Task<string?> CheckTelegramTokenAsync(string token)
     {
-        if (args.Contains("--no-setup", StringComparer.OrdinalIgnoreCase))
-            return false;
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
 
-        if (args.Contains("--setup", StringComparer.OrdinalIgnoreCase))
-            return true;
+        ValidationResult result;
+        try
+        {
+            result = await BotTokenValidator.ValidateAsync(token, timeout.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            result = ValidationResult.Fail("api.telegram.org did not answer in time.", transient: true);
+        }
 
-        return !Console.IsInputRedirected && !appSettings.TryValidate(out _);
+        if (result.IsValid)
+            return null;
+
+        if (result.IsTransient)
+        {
+            AnsiConsole.MarkupLine(
+                $"[yellow]The bot token could not be checked:[/] {Markup.Escape(result.Message ?? string.Empty)} " +
+                "[dim]Starting anyway.[/]");
+            return null;
+        }
+
+        return result.Message;
     }
 
     /// <summary>The settings after the assistant, or null when the user aborted.</summary>
@@ -114,7 +154,7 @@ internal static class Program
     /// A service or a container started by <c>docker compose up</c> has no console to ask on, so the
     /// missing keys are listed together with the two ways to fix them.
     /// </summary>
-    private static void WriteConfigurationFailure(string failure, AppSettings appSettings, string contentRoot)
+    private static void WriteConfigurationFailure(string failure, AppSettings appSettings, string contentRoot, string title = "Configuration incomplete")
     {
         var path = appSettings.ResolveLocalConfigFile(contentRoot);
         var inContainer = string.Equals(
@@ -142,7 +182,7 @@ internal static class Program
         AnsiConsole.WriteLine();
         AnsiConsole.Write(new Panel(body)
         {
-            Header = new PanelHeader("[bold red]Configuration incomplete[/]"),
+            Header = new PanelHeader($"[bold red]{Markup.Escape(title)}[/]"),
             Border = BoxBorder.Rounded,
             Padding = new Padding(1, 0, 1, 0)
         });

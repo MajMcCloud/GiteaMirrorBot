@@ -6,6 +6,7 @@ using GiteaMirrorBot.Telegram.Forms;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Telegram.Bot.Exceptions;
 using Telegram.Bot.Types.Enums;
 using TelegramBotBase;
 using TelegramBotBase.Args;
@@ -124,6 +125,13 @@ public sealed class BotHostedService : IHostedService
         try
         {
             await bot.UploadBotCommands();
+        }
+        catch (ApiRequestException ex) when (ex.ErrorCode == 401)
+        {
+            // The first call to Telegram: a rejected token means polling cannot work either.
+            _log.LogError(
+                "Telegram rejected the bot token (401 Unauthorized). Check Telegram:ApiKey / API_KEY " +
+                "or run the assistant with --setup.");
         }
         catch (Exception ex)
         {
