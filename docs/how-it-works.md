@@ -36,7 +36,7 @@ The bot never reacts to its own messages.
 ![Backup an organization](assets/screen-02-save-orga.png)
 
 Possible results: `✅ Backed up`, `⚠️ Created, mirror job pending`,
-`✅ Already in Gitea – mirrored`, `ℹ️ Already in Gitea, mirror job pending` or `⚠️ Backup failed`.
+`✅ Already in Gitea Mirror – mirrored`, `ℹ️ Already in Gitea Mirror, mirror job pending` or `⚠️ Backup failed`.
 Error texts from Gitea Mirror (e.g. "organization not found" when a user account was posted) are
 included in the answer.
 

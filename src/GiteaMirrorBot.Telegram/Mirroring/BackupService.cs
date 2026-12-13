@@ -165,8 +165,8 @@ public sealed class BackupService
         {
             (true, _, true) => $"✅ Backed up",
             (true, _, false) => $"⚠️ Created, mirror job pending",
-            (false, true, true) => $"✅ Already in Gitea – mirrored",
-            (false, true, false) => $"ℹ️ Already in Gitea, mirror job pending",
+            (false, true, true) => $"✅ Already in Gitea Mirror – mirrored",
+            (false, true, false) => $"ℹ️ Already in Gitea Mirror, mirror job pending",
             _ => $"⚠️ Backup failed",
         };
 

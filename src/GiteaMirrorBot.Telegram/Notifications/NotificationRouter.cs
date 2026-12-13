@@ -29,7 +29,7 @@ public sealed class NotificationRouter
 
         if (groupId == 0)
         {
-            _log.LogWarning("Gitea notification discarded: Telegram:GroupId is not configured.");
+            _log.LogWarning("Gitea Mirror notification discarded: Telegram:GroupId is not configured.");
             return;
         }
 
@@ -39,7 +39,7 @@ public sealed class NotificationRouter
         await _sender.SendAsync(groupId, threadId, text, parseMode: ParseMode.Html);
 
         _log.LogInformation(
-            "Gitea notification forwarded: chat {GroupId}, topic {TopicId}, type {Type}",
+            "Gitea Mirror notification forwarded: chat {GroupId}, topic {TopicId}, type {Type}",
             groupId, threadId, notification.Type);
     }
 
@@ -48,7 +48,7 @@ public sealed class NotificationRouter
     {
         var lines = new List<string>
         {
-            $"<b>{Escape(string.IsNullOrWhiteSpace(n.Title) ? "Gitea" : n.Title)}</b>"
+            $"<b>{Escape(string.IsNullOrWhiteSpace(n.Title) ? "Gitea Mirror" : n.Title)}</b>"
         };
 
         if (!string.IsNullOrWhiteSpace(n.Message))

@@ -58,8 +58,8 @@ public class ServiceRegistrationTests
             "Incomplete configuration. Missing:",
             "  - Telegram:ApiKey (the bot token from @BotFather; environment variable: API_KEY)",
             "  - Telegram:GroupId (chat id of the target group, e.g. -1001234567890; environment variable: Telegram__GroupId)",
-            "  - Gitea:BaseUrl (e.g. https://gitea.example.com; environment variable: GITEA_BASE_URL)",
-            "  - Gitea:ApiKey (API key of the Gitea instance, header \"x-api-key\"; environment variable: GITEA_API_KEY)",
+            "  - Gitea:BaseUrl (URL of Gitea Mirror, e.g. https://gitea-mirror.example.com; environment variable: GITEA_BASE_URL)",
+            "  - Gitea:ApiKey (API key created in Gitea Mirror, header \"x-api-key\"; environment variable: GITEA_API_KEY)",
             "  - Http:Urls (e.g. http://0.0.0.0:5080; environment variable: Http__Urls)",
             "Template: appsettings.example.json"), failure);
     }

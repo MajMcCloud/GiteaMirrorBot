@@ -37,10 +37,10 @@ public sealed class AppSettings
             missing.Add("Telegram:GroupId (chat id of the target group, e.g. -1001234567890; environment variable: Telegram__GroupId)");
 
         if (string.IsNullOrWhiteSpace(Gitea.BaseUrl))
-            missing.Add("Gitea:BaseUrl (e.g. https://gitea.example.com; environment variable: GITEA_BASE_URL)");
+            missing.Add("Gitea:BaseUrl (URL of Gitea Mirror, e.g. https://gitea-mirror.example.com; environment variable: GITEA_BASE_URL)");
 
         if (!GiteaSettings.IsSet(Gitea.ApiKey))
-            missing.Add("Gitea:ApiKey (API key of the Gitea instance, header \"x-api-key\"; environment variable: GITEA_API_KEY)");
+            missing.Add("Gitea:ApiKey (API key created in Gitea Mirror, header \"x-api-key\"; environment variable: GITEA_API_KEY)");
 
         if (string.IsNullOrWhiteSpace(Http.Urls))
             missing.Add("Http:Urls (e.g. http://0.0.0.0:5080; environment variable: Http__Urls)");

@@ -151,7 +151,7 @@ public class GiteaCatalogPlanTests
 
         var missing = GiteaCatalogService.PlanForRepository(link, Catalog(Repo("9b2f", "octocat", "alt")));
         Assert.False(missing.Resolved);
-        Assert.Contains("is not part of the Gitea catalog", missing.Reason);
+        Assert.Contains("is not part of the Gitea Mirror catalog", missing.Reason);
 
         var noId = GiteaCatalogService.PlanForRepository(link, Catalog(Repo("", "octocat", "fresh-repo")));
         Assert.False(noId.Resolved);
@@ -181,7 +181,7 @@ public class GiteaCatalogPlanTests
 
         var empty = GiteaCatalogService.PlanForOrganization(link, Catalog(Repo("r1", "other", "a", "org-1")));
         Assert.False(empty.Resolved);
-        Assert.Contains("has no repositories in the Gitea catalog", empty.Reason);
+        Assert.Contains("has no repositories in the Gitea Mirror catalog", empty.Reason);
 
         var noOrgId = GiteaCatalogService.PlanForOrganization(link, Catalog(Repo("r1", "my-org", "a")));
         Assert.False(noOrgId.Resolved);

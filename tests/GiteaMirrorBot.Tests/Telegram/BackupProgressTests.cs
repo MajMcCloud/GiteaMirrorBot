@@ -17,13 +17,13 @@ public class BackupProgressTests
     [Fact]
     public void BuildText_Start_Without_Completion_Looks_In_Progress()
     {
-        var text = BackupProgress.BuildText(Repo, [], "sending the request to Gitea", TimeSpan.FromSeconds(3));
+        var text = BackupProgress.BuildText(Repo, [], "sending the request to Gitea Mirror", TimeSpan.FromSeconds(3));
 
         Assert.Contains("⏳ In progress", text);
         Assert.Contains("Target:", text);
         Assert.Contains("octocat/hello-world", text);
         Assert.Contains("Type: Repository", text);
-        Assert.Contains("▶ sending the request to Gitea", text);
+        Assert.Contains("▶ sending the request to Gitea Mirror", text);
         Assert.Contains("running for 3 s", text);
         Assert.DoesNotContain("✅", text);
     }

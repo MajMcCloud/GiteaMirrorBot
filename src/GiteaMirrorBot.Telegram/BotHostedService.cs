@@ -176,7 +176,7 @@ public sealed class BotHostedService : IHostedService
             $"<b>{Html.Escape(_settings.Instance.Name)} - Status</b>" + Environment.NewLine +
             $"Group: <code>{_settings.Telegram.GroupId}</code>" + Environment.NewLine +
             $"Topic: <code>{topic}</code>" + Environment.NewLine +
-            $"Gitea: <code>{Html.Escape(_settings.Gitea.BaseUrl)}</code>" + Environment.NewLine +
+            $"Gitea Mirror: <code>{Html.Escape(_settings.Gitea.BaseUrl)}</code>" + Environment.NewLine +
             $"Webhook: <code>{webhook}</code>" + Environment.NewLine +
             $"Pending requests: <code>{_store.Count}</code>" + Environment.NewLine +
             $"Released chats: <code>{_registry.Approved.Count}</code>" + Environment.NewLine +

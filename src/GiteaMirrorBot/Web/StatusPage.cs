@@ -117,7 +117,7 @@ public static class StatusPage
             $"<dt>Target chat</dt><dd>{Encode(info.TargetChat)}</dd>\n" +
             $"<dt>Released chats</dt><dd>{info.ReleasedChats}</dd>\n" +
             $"<dt>New chats</dt><dd>{Encode(info.Approval)}</dd>\n" +
-            $"<dt>Gitea</dt><dd>{Encode(info.GiteaBaseUrl)}{(info.GiteaApiKeySet ? string.Empty : " (no API key)")}</dd>\n" +
+            $"<dt>Gitea Mirror</dt><dd>{Encode(info.GiteaBaseUrl)}{(info.GiteaApiKeySet ? string.Empty : " (no API key)")}</dd>\n" +
             "</dl>\n" +
             "<footer>\n" +
             $"Webhook: <code>{Encode(info.WebhookPath)}</code><br>\n" +

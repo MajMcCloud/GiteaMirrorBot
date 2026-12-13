@@ -328,7 +328,7 @@ public sealed class SetupWizard
     {
         WriteRule("Target chat");
         AnsiConsole.MarkupLine("In which chat or topic should the bot post its questions and the");
-        AnsiConsole.MarkupLine("Gitea notifications?");
+        AnsiConsole.MarkupLine("Gitea Mirror notifications?");
 
         // The listener is still running, so a code posted late still identifies chat and topic.
         var matched = discovery.CodeMatch ?? await WaitForCodeAsync(discovery);
@@ -541,13 +541,13 @@ public sealed class SetupWizard
 
     private async Task<(string BaseUrl, string ApiKey)?> AskGiteaAsync()
     {
-        WriteRule("4/4  Gitea");
-        AnsiConsole.MarkupLine("Base URL of the Gitea instance with the gitea-mirror-api plugin.");
+        WriteRule("4/4  Gitea Mirror");
+        AnsiConsole.MarkupLine("URL of Gitea Mirror (https://github.com/RayLabsHQ/gitea-mirror) – not of Gitea itself.");
 
         var knownUrl = _existing.Gitea.BaseUrl;
         var baseUrl = string.IsNullOrWhiteSpace(knownUrl) || knownUrl.Trim() == GiteaSettings.ExampleBaseUrl
-            ? AnsiConsole.Ask<string>("Gitea base URL")
-            : AnsiConsole.Ask("Gitea base URL", knownUrl);
+            ? AnsiConsole.Ask<string>("Gitea Mirror URL")
+            : AnsiConsole.Ask("Gitea Mirror URL", knownUrl);
 
         var existingKey = GiteaSettings.IsSet(_existing.Gitea.ApiKey) ? _existing.Gitea.ApiKey : null;
         if (!string.IsNullOrWhiteSpace(existingKey))
@@ -555,7 +555,7 @@ public sealed class SetupWizard
 
         while (true)
         {
-            var apiKey = SecretPrompt.Read("Gitea API key");
+            var apiKey = SecretPrompt.Read("Gitea Mirror API key");
 
             if (string.IsNullOrEmpty(apiKey) && !string.IsNullOrWhiteSpace(existingKey))
                 apiKey = existingKey;
@@ -567,7 +567,7 @@ public sealed class SetupWizard
             }
 
             var result = await AnsiConsole.Status()
-                .StartAsync("Checking the key against Gitea…",
+                .StartAsync("Checking the key against Gitea Mirror…",
                     async ctx => await GiteaKeyValidator.ValidateAsync(baseUrl, apiKey));
 
             if (result.IsValid)
@@ -578,7 +578,7 @@ public sealed class SetupWizard
 
             AnsiConsole.MarkupLine($"[red]✗[/] {Markup.Escape(result.Message!)}");
 
-            if (result.IsTransient && AnsiConsole.Confirm("Gitea is unreachable. Try again?", true))
+            if (result.IsTransient && AnsiConsole.Confirm("Gitea Mirror is unreachable. Try again?", true))
                 continue;
 
             if (!AnsiConsole.Confirm("Enter another key?", true))
@@ -669,8 +669,8 @@ public sealed class SetupWizard
         table.AddRow("Admin chats", config.AdminChatIds.Count == 0 ? "none" : string.Join(", ", config.AdminChatIds));
         table.AddRow("Released chats", config.AllowedChatIds.Count == 0 ? "none" : string.Join(", ", config.AllowedChatIds));
         table.AddRow("Approval", config.ApprovalEnabled ? "ask admins" : "stealth mode");
-        table.AddRow("Gitea", Markup.Escape(config.GiteaBaseUrl));
-        table.AddRow("Gitea key", Mask(config.GiteaApiKey));
+        table.AddRow("Gitea Mirror", Markup.Escape(config.GiteaBaseUrl));
+        table.AddRow("Gitea Mirror key", Mask(config.GiteaApiKey));
         table.AddRow("HTTP", Markup.Escape(config.HttpUrls));
 
         AnsiConsole.WriteLine();

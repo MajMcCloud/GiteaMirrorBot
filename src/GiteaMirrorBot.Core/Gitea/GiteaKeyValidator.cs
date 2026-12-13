@@ -18,15 +18,15 @@ public static class GiteaKeyValidator
         CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(baseUrl))
-            return ValidationResult.Fail("The Gitea base URL is empty.");
+            return ValidationResult.Fail("The Gitea Mirror URL is empty.");
 
         if (string.IsNullOrWhiteSpace(apiKey))
-            return ValidationResult.Fail("The Gitea API key is empty.");
+            return ValidationResult.Fail("The Gitea Mirror API key is empty.");
 
         if (!Uri.TryCreate(baseUrl.Trim(), UriKind.Absolute, out var baseUri)
             || baseUri.Scheme is not ("http" or "https"))
         {
-            return ValidationResult.Fail("The Gitea base URL must start with http:// or https://.");
+            return ValidationResult.Fail("The Gitea Mirror URL must start with http:// or https://.");
         }
 
         var url = new Uri(baseUri, GiteaApiClient.RepositoriesEndpoint.TrimStart('/') + "?limit=1");
@@ -49,14 +49,14 @@ public static class GiteaKeyValidator
         using (response)
         {
             if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
-                return ValidationResult.Fail($"Gitea rejected the API key (HTTP {(int)response.StatusCode}).");
+                return ValidationResult.Fail($"Gitea Mirror rejected the API key (HTTP {(int)response.StatusCode}).");
 
             if (response.StatusCode == HttpStatusCode.NotFound)
                 return ValidationResult.Fail(
-                    $"{url} does not exist. Is the gitea-mirror-api plugin installed and the base URL correct?");
+                    $"{url} does not exist. Is this the URL of Gitea Mirror (not of Gitea itself)?");
 
             if (!response.IsSuccessStatusCode)
-                return ValidationResult.Fail($"Gitea answered with HTTP {(int)response.StatusCode}.", transient: true);
+                return ValidationResult.Fail($"Gitea Mirror answered with HTTP {(int)response.StatusCode}.", transient: true);
 
             return ValidationResult.Ok($"Key accepted{CountSuffix(await response.Content.ReadAsStringAsync(ct))}.");
         }
@@ -69,7 +69,7 @@ public static class GiteaKeyValidator
         {
             using var doc = JsonDocument.Parse(body);
             return doc.RootElement.ValueKind == JsonValueKind.Array
-                ? $" – Gitea reports {doc.RootElement.GetArrayLength()} repository/repositories"
+                ? $" – Gitea Mirror reports {doc.RootElement.GetArrayLength()} repository/repositories"
                 : string.Empty;
         }
         catch (JsonException)

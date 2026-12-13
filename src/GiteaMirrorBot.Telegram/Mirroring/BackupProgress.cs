@@ -60,7 +60,7 @@ public sealed class BackupProgress : IDisposable
         TopicSender sender,
         PendingRequest request,
         ILogger log,
-        string initialStage = "sending the request to Gitea")
+        string initialStage = "sending the request to Gitea Mirror")
     {
         var progress = new BackupProgress(sender, request, log);
         progress._stage = initialStage;
