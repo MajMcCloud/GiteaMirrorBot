@@ -7,8 +7,10 @@
 	<a href="https://github.com/MajMcCloud/GiteaMirrorBot/blob/main/LICENSE"><img src="https://img.shields.io/github/license/MajMcCloud/GiteaMirrorBot" alt="license"/></a>
   </p>
 
-**A Telegram bot that backs up GitHub repositories and organizations into your Gitea.**
-Post a GitHub link in your Telegram group, press a button – the bot asks Gitea to mirror it and
+**A Telegram bot that backs up GitHub repositories and organizations through
+[Gitea Mirror](https://github.com/RayLabsHQ/gitea-mirror).**
+Post a GitHub link in your Telegram group, press a button – the bot asks Gitea Mirror to mirror it
+into your Gitea and
 reports back when it is done.
 
 <p align="center"><img src="docs/assets/screen-01-save-repo.png" alt="The bot asks whether to back up a repository" width="420"/></p>
@@ -20,7 +22,7 @@ reports back when it is done.
 - [Quick start with Docker](#quick-start-with-docker)
 - [Using the bot](#using-the-bot)
 - [Configuration](#configuration)
-- [Notifications from Gitea](#notifications-from-gitea)
+- [Notifications from Gitea Mirror](#notifications-from-gitea-mirror)
 - [Updating](#updating)
 - [Troubleshooting](#troubleshooting)
 - [More documentation](#more-documentation)
@@ -31,9 +33,11 @@ reports back when it is done.
 
 - **Watches your group for GitHub links** – repositories (`github.com/owner/repo`) and whole
   organizations (`github.com/owner`).
-- **Asks before it does anything** – a button press starts the backup in Gitea, and the result
+- **Asks before it does anything** – a button press starts the backup in Gitea Mirror, and the
+  result
   appears in the same topic.
-- **Forwards Gitea notifications** into the group through a small HTTP endpoint.
+- **Forwards Gitea Mirror notifications** (mirror failed, mirror succeeded, new repositories)
+  into the group through a small HTTP endpoint.
 - **Only works where you allow it** – unknown chats are either approved by an admin or ignored.
 - **Sets itself up** – a setup assistant asks for everything and checks it before saving.
 
@@ -43,7 +47,9 @@ reports back when it is done.
 
 - **Docker** with the Compose plugin.
 - A **Telegram group** (a forum group with topics works too).
-- A **Gitea instance with the gitea-mirror-api plugin**, its URL and an API key.
+- A running **[Gitea Mirror](https://github.com/RayLabsHQ/gitea-mirror)** connected to your Gitea,
+  its URL and an [API key](https://gitea-mirror.raylabs.io/docs/api/) created in Gitea Mirror.
+  The bot only talks to Gitea Mirror, never to Gitea itself.
 
 ---
 
@@ -73,15 +79,16 @@ sudo chown 1654:1654 giteamirror-state   # Linux only – the container runs as 
 docker compose run --rm -it gitea-mirror-bot --setup
 ```
 
-The assistant asks for an instance name, the bot token and your Gitea URL and API key, and checks
+The assistant asks for an instance name, the bot token and the URL and API key of Gitea Mirror,
+and checks
 each of them live. While it listens, **write a message to the bot from every chat it should
 know**, then post the shown **4-digit code** in the group (or topic) the bot should use.
 Everything is saved in `giteamirror-state/`.
 
 ![Setup assistant – chat discovery](docs/assets/screen-03-setup-assistant.png)
 
-> The Gitea URL must be reachable **from inside the container** – `localhost` would be the
-> container itself. Use the host name or IP of your Gitea server.
+> The Gitea Mirror URL must be reachable **from inside the container** – `localhost` would be the
+> container itself. Use the host name or IP of the machine running Gitea Mirror.
 
 ### 4. Start the bot
 
@@ -100,13 +107,13 @@ Prefer a config file over the assistant? See [Configuration](#configuration).
 ## Using the bot
 
 Post a link such as `https://github.com/owner/repo` and choose **Backup repository** (or
-**Backup organization**) or **Cancel**. The bot creates the record in Gitea, starts the mirror
+**Backup organization**) or **Cancel**. The bot adds the target to Gitea Mirror, starts the mirror
 job and keeps one "⏳ In progress" message up to date until the result is in.
 
 | Command | Who | What it does |
 |---|---|---|
 | `/help` | everyone allowed | how to use the bot |
-| `/status` | everyone allowed | target chat, Gitea, open questions, approval mode |
+| `/status` | everyone allowed | target chat, Gitea Mirror URL, open questions, approval mode |
 | `/chats` | admins | released and declined chats |
 | `/pending` | admins | open approval questions with their IDs |
 | `/approve <id>` / `/deny <id>` | admins | decide an approval question from `/pending` |
@@ -138,8 +145,8 @@ curl -fsSL https://raw.githubusercontent.com/MajMcCloud/GiteaMirrorBot/main/.env
 |---|---|---|
 | `API_KEY` | **yes** | bot token from @BotFather |
 | `TELEGRAM_GROUP_ID` | **yes** | ID of the target group (negative, usually `-100…`) |
-| `GITEA_BASE_URL` | **yes** | URL of your Gitea instance |
-| `GITEA_API_KEY` | **yes** | API key of the gitea-mirror-api plugin |
+| `GITEA_BASE_URL` | **yes** | URL of Gitea Mirror |
+| `GITEA_API_KEY` | **yes** | API key created in Gitea Mirror |
 | `TELEGRAM_TOPIC_ID` | no | forum topic for the bot, `0` = General |
 | `INSTANCE_NAME` | no | name shown in the bot's messages |
 | `TELEGRAM_ADMIN_CHAT_IDS` | no | private chats that may approve new chats (comma separated) |
@@ -156,15 +163,24 @@ All settings, environment variable names and the settings file:
 
 ---
 
-## Notifications from Gitea
+## Notifications from Gitea Mirror
 
-Let Gitea post to the bot and the message appears in the target group and topic:
+Gitea Mirror can report mirror events (failed, succeeded, new repositories) to the bot, which
+posts them into the target group and topic:
+
+1. In Gitea Mirror open **Configuration → Notifications**, enable notifications and choose
+   **Webhook**.
+2. Set the webhook URL to `http://<your-docker-host>:5080/api/gitea/webhook`.
+3. Pick the events you want and send a test notification.
+
+See the [Gitea Mirror notification docs](https://gitea-mirror.raylabs.io/docs/notifications/) for
+the available events. Anything else can post the same JSON too:
 
 ```
 POST http://<your-docker-host>:5080/api/gitea/webhook
 Content-Type: application/json
 
-{ "title": "Sync completed", "message": "owner/repo was mirrored.", "type": "repository" }
+{ "title": "Mirror Failed: acme/website", "message": "Repository acme/website failed to mirror", "type": "sync_error" }
 ```
 
 Opening `http://<your-docker-host>:5080/` in a browser shows a small status page.
@@ -196,7 +212,7 @@ development branch. All tags: [docs/docker.md](docs/docker.md#image-tags).
 | Log says **"Configuration incomplete"** | Run the assistant (`docker compose run --rm -it gitea-mirror-bot --setup`) or fill in `.env`. |
 | Log says **"Bot token rejected"** | The token is wrong or was revoked. Get it from @BotFather and run the assistant again. |
 | The assistant cannot save (permission denied) | On Linux: `sudo chown 1654:1654 giteamirror-state`. |
-| Backups fail with a connection error | `GITEA_BASE_URL` must be reachable from the container – not `localhost`. |
+| Backups fail with a connection error | `GITEA_BASE_URL` must point to Gitea Mirror and be reachable from the container – not `localhost`. |
 | The container keeps restarting | Read the reason with `docker compose logs --tail=50`. |
 
 ---
@@ -207,7 +223,7 @@ development branch. All tags: [docs/docker.md](docs/docker.md#image-tags).
 |---|---|
 | All settings, the setup assistant, which value wins | [Configuration](docs/configuration.md) |
 | Compose details, `docker run`, image tags, security | [Running with Docker](docs/docker.md) |
-| Backup flow, approvals, Gitea API calls, HTTP endpoints | [How it works](docs/how-it-works.md) |
+| Backup flow, approvals, Gitea Mirror API calls, HTTP endpoints | [How it works](docs/how-it-works.md) |
 | Running from source, tests, release packages, code layout | [Development](docs/development.md) |
 
 ## License
