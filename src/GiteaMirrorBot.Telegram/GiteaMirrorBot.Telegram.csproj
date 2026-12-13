@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+	<PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+	<PackageReference Include="Microsoft.Extensions.Hosting.Abstractions" />
+	<PackageReference Include="TelegramBotBase" />
+  </ItemGroup>
+
+  <ItemGroup>
+	<ProjectReference Include="..\GiteaMirrorBot.Core\GiteaMirrorBot.Core.csproj" />
+  </ItemGroup>
+
+</Project>

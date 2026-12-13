@@ -1,4 +1,17 @@
 <Solution>
-  <Project Path="GiteaMirrorBot.Tests/GiteaMirrorBot.Tests.csproj" />
-  <Project Path="GiteaMirrorBot/GiteaMirrorBot.csproj" />
+  <Folder Name="/Solution Items/">
+    <File Path="Directory.Build.props" />
+    <File Path="Directory.Packages.props" />
+    <File Path="docker-compose.yaml" />
+    <File Path="Dockerfile" />
+    <File Path="README.md" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/GiteaMirrorBot.Core/GiteaMirrorBot.Core.csproj" />
+    <Project Path="src/GiteaMirrorBot.Telegram/GiteaMirrorBot.Telegram.csproj" />
+    <Project Path="src/GiteaMirrorBot/GiteaMirrorBot.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/GiteaMirrorBot.Tests/GiteaMirrorBot.Tests.csproj" />
+  </Folder>
 </Solution>
